@@ -222,6 +222,11 @@
   margin: 0;
 }
 
+.case-lab-cta .btn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .case-lab-cta-copy strong {
   color: var(--color-text-base);
   font-size: 1rem;

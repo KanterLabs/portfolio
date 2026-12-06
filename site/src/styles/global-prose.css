@@ -171,6 +171,8 @@
 }
 
 .prose :not(pre) > code {
+  /* Repository names and paths must reflow when visitors enlarge text. */
+  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 0.865em;
   color: #b3c48f;
