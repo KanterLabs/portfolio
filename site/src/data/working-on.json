@@ -1,23 +1,13 @@
 {
-  "refreshedOn": "2026-11-25",
-  "stripStart": "2026-10-26",
+  "refreshedOn": "2026-12-06",
+  "stripStart": "2026-11-06",
   "stripDays": 31,
-  "shippedSince": "2026-11-19",
+  "shippedSince": "2026-11-30",
   "projects": [
     {
       "name": "Data Center Tycoon",
       "kind": "Game",
       "activity": {
-        "2026-10-26": 1,
-        "2026-10-27": 2,
-        "2026-10-28": 2,
-        "2026-10-29": 1,
-        "2026-10-31": 1,
-        "2026-11-01": 4,
-        "2026-11-02": 3,
-        "2026-11-03": 4,
-        "2026-11-04": 2,
-        "2026-11-05": 3,
         "2026-11-06": 1,
         "2026-11-07": 4,
         "2026-11-08": 4,
@@ -37,24 +27,35 @@
         "2026-11-22": 4,
         "2026-11-23": 4,
         "2026-11-24": 3,
-        "2026-11-25": 4
+        "2026-11-25": 4,
+        "2026-11-26": 4,
+        "2026-11-27": 4,
+        "2026-11-28": 4,
+        "2026-11-29": 4,
+        "2026-11-30": 4,
+        "2026-12-01": 4,
+        "2026-12-02": 4,
+        "2026-12-03": 4,
+        "2026-12-04": 4,
+        "2026-12-05": 4,
+        "2026-12-06": 4
       },
-      "lastWorked": "2026-11-25",
+      "lastWorked": "2026-12-06",
       "shipped": [
         {
-          "kind": "feat",
-          "title": "Make daily cash flow readable and project operating choices",
-          "date": "2026-11-25"
+          "kind": "perf",
+          "title": "Trial one analysis group on a selected pull request",
+          "date": "2026-12-06"
         },
         {
-          "kind": "feat",
-          "title": "Add yearly tier refreshes and a release calendar",
-          "date": "2026-11-25"
+          "kind": "perf",
+          "title": "Parallelize independent nightly header checks",
+          "date": "2026-12-06"
         },
         {
-          "kind": "feat",
-          "title": "Simplify rental pricing and custom server sales",
-          "date": "2026-11-25"
+          "kind": "perf",
+          "title": "Split nightly builds and reduce PR runner waits",
+          "date": "2026-12-06"
         }
       ],
       "href": "/datacentertycoon"
@@ -63,16 +64,6 @@
       "name": "Homelab",
       "kind": "Infrastructure",
       "activity": {
-        "2026-10-26": 3,
-        "2026-10-27": 3,
-        "2026-10-28": 2,
-        "2026-10-29": 2,
-        "2026-10-31": 2,
-        "2026-11-01": 1,
-        "2026-11-02": 1,
-        "2026-11-03": 3,
-        "2026-11-04": 1,
-        "2026-11-05": 3,
         "2026-11-06": 1,
         "2026-11-07": 3,
         "2026-11-08": 3,
@@ -90,24 +81,34 @@
         "2026-11-22": 1,
         "2026-11-23": 3,
         "2026-11-24": 2,
-        "2026-11-25": 3
+        "2026-11-25": 3,
+        "2026-11-26": 4,
+        "2026-11-28": 1,
+        "2026-11-29": 4,
+        "2026-11-30": 4,
+        "2026-12-01": 2,
+        "2026-12-02": 2,
+        "2026-12-03": 2,
+        "2026-12-04": 3,
+        "2026-12-05": 1,
+        "2026-12-06": 3
       },
-      "lastWorked": "2026-11-25",
+      "lastWorked": "2026-12-06",
       "shipped": [
         {
-          "kind": "ops",
-          "title": "Let the shared deployer build on its own host and push to the app host",
-          "date": "2026-11-25"
+          "kind": "perf",
+          "title": "Backfill queued DCT jobs within the live runner budget",
+          "date": "2026-12-06"
         },
         {
-          "kind": "ops",
-          "title": "Replace the per-app deployers with one config-driven service",
-          "date": "2026-11-25"
+          "kind": "perf",
+          "title": "Use spare runner capacity for queued DCT work",
+          "date": "2026-12-06"
         },
         {
-          "kind": "ops",
-          "title": "Deploy passing KFP main commits from the ActionRunners fleet",
-          "date": "2026-11-25"
+          "kind": "perf",
+          "title": "Prioritize ready DCT pull request tests within fleet limits",
+          "date": "2026-12-06"
         }
       ],
       "href": "/projects/kanterlabs-homelab"
@@ -124,24 +125,31 @@
         "2026-11-19": 2,
         "2026-11-23": 2,
         "2026-11-24": 2,
-        "2026-11-25": 2
+        "2026-11-25": 2,
+        "2026-11-26": 3,
+        "2026-11-27": 1,
+        "2026-11-29": 4,
+        "2026-11-30": 3,
+        "2026-12-01": 1,
+        "2026-12-03": 1,
+        "2026-12-04": 3
       },
-      "lastWorked": "2026-11-25",
+      "lastWorked": "2026-12-04",
       "shipped": [
         {
           "kind": "feat",
-          "title": "Explain every controller queue hold on Queued cards",
-          "date": "2026-11-25"
+          "title": "Show workflow attempt evidence and group finished jobs by run",
+          "date": "2026-12-04"
         },
         {
           "kind": "feat",
-          "title": "Explain runner allocation and host memory holds",
-          "date": "2026-11-24"
+          "title": "Add a Memory panel to Now",
+          "date": "2026-12-04"
         },
         {
           "kind": "feat",
-          "title": "Show runner memory holds on the queue board",
-          "date": "2026-11-23"
+          "title": "Roll back a failed ingest instead of wedging the store",
+          "date": "2026-12-04"
         }
       ],
       "href": "/projects/actionrunners"
@@ -150,16 +158,6 @@
       "name": "Helm",
       "kind": "Lead project",
       "activity": {
-        "2026-10-26": 4,
-        "2026-10-27": 3,
-        "2026-10-28": 4,
-        "2026-10-29": 4,
-        "2026-10-30": 3,
-        "2026-10-31": 3,
-        "2026-11-01": 3,
-        "2026-11-02": 2,
-        "2026-11-04": 2,
-        "2026-11-05": 1,
         "2026-11-06": 1,
         "2026-11-07": 3,
         "2026-11-08": 1,
@@ -174,19 +172,17 @@
         "2026-11-19": 2,
         "2026-11-23": 3,
         "2026-11-24": 1,
-        "2026-11-25": 2
+        "2026-11-25": 2,
+        "2026-11-26": 2,
+        "2026-11-29": 2,
+        "2026-11-30": 2
       },
-      "lastWorked": "2026-11-25",
+      "lastWorked": "2026-11-30",
       "shipped": [
         {
           "kind": "feat",
-          "title": "Show available work capacity in the board toolbar",
-          "date": "2026-11-23"
-        },
-        {
-          "kind": "feat",
-          "title": "Limit work in progress and admit agents to existing tasks first",
-          "date": "2026-11-23"
+          "title": "Scope active agent task limits to each project",
+          "date": "2026-11-30"
         }
       ],
       "href": "/projects/helm"
@@ -195,8 +191,6 @@
       "name": "Lab dashboard",
       "kind": "Monitoring",
       "activity": {
-        "2026-10-29": 3,
-        "2026-10-31": 2,
         "2026-11-11": 3,
         "2026-11-12": 3,
         "2026-11-14": 2,
@@ -204,16 +198,12 @@
         "2026-11-16": 2,
         "2026-11-21": 2,
         "2026-11-22": 2,
-        "2026-11-23": 2
+        "2026-11-23": 2,
+        "2026-11-26": 2,
+        "2026-11-30": 2
       },
-      "lastWorked": "2026-11-23",
-      "shipped": [
-        {
-          "kind": "feat",
-          "title": "Chart VPS CPU history and per-device disk latency",
-          "date": "2026-11-22"
-        }
-      ]
+      "lastWorked": "2026-11-30",
+      "shipped": []
     }
   ]
 }
