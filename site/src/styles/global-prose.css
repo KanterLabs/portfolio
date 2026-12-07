@@ -33,7 +33,7 @@
 }
 
 .prose h3 {
-  scroll-margin-top: 7rem;
+  scroll-margin-top: var(--header-offset);
   color: #f2ede3;
   font-family: var(--font-family-sans);
   font-size: 1.22rem;

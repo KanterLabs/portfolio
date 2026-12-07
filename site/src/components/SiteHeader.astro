@@ -123,6 +123,20 @@ const {
   const header = document.querySelector<HTMLElement>('[data-site-header]');
 
   if (header) {
+    // Case-study controls wrap onto a second row on narrow screens. Measure
+    // the stable inner header, excluding the temporary mobile navigation.
+    const headerInner = header.querySelector<HTMLElement>('.header-inner');
+    if (headerInner) {
+      const syncAnchorOffset = () => {
+        document.documentElement.style.setProperty(
+          '--header-offset',
+          `${Math.max(112, Math.ceil(headerInner.getBoundingClientRect().height) + 24)}px`,
+        );
+      };
+      new ResizeObserver(syncAnchorOffset).observe(headerInner);
+      syncAnchorOffset();
+    }
+
     let scrollFrame = 0;
 
     const syncHeader = () => {
