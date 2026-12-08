@@ -40,6 +40,7 @@
   display: grid;
   gap: 0.15rem;
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: 0.7rem 0.85rem 0.75rem;
   border: 1.5px solid var(--ink);
   background: var(--paper);

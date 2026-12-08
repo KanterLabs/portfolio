@@ -33,7 +33,7 @@
 }
 
 .prose h3 {
-  scroll-margin-top: 7rem;
+  scroll-margin-top: var(--header-offset);
   color: #f2ede3;
   font-family: var(--font-family-sans);
   font-size: 1.22rem;
@@ -171,6 +171,8 @@
 }
 
 .prose :not(pre) > code {
+  /* Repository names and paths must reflow when visitors enlarge text. */
+  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 0.865em;
   color: #b3c48f;
