@@ -29,6 +29,7 @@ interface Props {
   structuredData?: StructuredDataEntry | StructuredDataEntry[];
   theme?: 'system' | 'dark';
   chatEnabled?: boolean;
+  preloadPortfolioFonts?: boolean;
 }
 
 const {
@@ -42,6 +43,7 @@ const {
   structuredData,
   theme = 'system',
   chatEnabled = false,
+  preloadPortfolioFonts = true,
 } = Astro.props;
 
 const shouldRenderChat = chatEnabled && import.meta.env.PUBLIC_CHAT_ENABLED === 'true';
@@ -79,9 +81,11 @@ const jsonLdItems = structuredData
     <meta name="twitter:description" content={socialDescription} />
     {socialImageUrl && <meta name="twitter:image" content={socialImageUrl} />}
     {socialImageUrl && <meta name="twitter:image:alt" content={imageAlt} />}
-    <link rel="preload" as="font" type="font/woff2" href={groteskLatin400} crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href={groteskLatin600} crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href={plexMonoLatin500} crossorigin />
+    {preloadPortfolioFonts && <>
+      <link rel="preload" as="font" type="font/woff2" href={groteskLatin400} crossorigin />
+      <link rel="preload" as="font" type="font/woff2" href={groteskLatin600} crossorigin />
+      <link rel="preload" as="font" type="font/woff2" href={plexMonoLatin500} crossorigin />
+    </>}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

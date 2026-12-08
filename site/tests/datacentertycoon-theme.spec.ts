@@ -3,6 +3,21 @@ import { expectTextOverImageContrast, getContrastRatio, parseColor } from './hel
 import { DISCORD_HREF, BORDER, open, box } from './helpers/dct';
 
 test.describe('Data Center Tycoon page', () => {
+  test('loads Inter without requesting unused portfolio font preloads', async ({ page }) => {
+    const portfolioFonts: string[] = [];
+    page.on('request', (request) => {
+      if (/\/(space-grotesk|ibm-plex-mono)-.*\.woff2/.test(request.url())) {
+        portfolioFonts.push(request.url());
+      }
+    });
+    await open(page);
+    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
+    expect(portfolioFonts).toEqual([]);
+    // The opt-out is specific to DCT; the portfolio still needs its fonts.
+    await page.goto('/');
+    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(3);
+  });
+
   test('Inter is the only typeface', async ({ page }) => {
     await open(page);
     const result = await page.evaluate(() => {
