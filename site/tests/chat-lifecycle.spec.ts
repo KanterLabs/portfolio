@@ -8,6 +8,35 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('Tab skips closing chat and rapid reopening restores keyboard input', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const { launcher, panel } = await openChat(page);
+  const input = page.locator('[data-chat-input]');
+  await input.fill('Keep this draft');
+  // Freeze timers so native keyboard navigation runs inside the 150 ms animation.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.keyboard.press('Escape');
+  await expect(launcher).toBeFocused();
+  await expect(panel).toHaveJSProperty('hidden', false);
+  await page.keyboard.press('Tab');
+  expect(await panel.evaluate((element) => element.contains(document.activeElement))).toBe(false);
+
+  await launcher.focus();
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(200);
+  await expect(panel).toBeVisible();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Keep this draft');
+  await page.keyboard.type(' reopened');
+  await expect(input).toHaveValue('Keep this draft reopened');
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(200);
+  await expect(panel).toBeHidden();
+  await expect(launcher).toBeFocused();
+});
+
 test('launcher opens and closes the panel, and Escape restores launcher focus', async ({ page }) => {
   await page.goto('/');
   const { launcher, panel } = await openChat(page);
