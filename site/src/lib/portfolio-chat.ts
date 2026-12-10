@@ -163,6 +163,7 @@ if (root) {
         if (status.textContent === 'Chat closed.') setStatus('Ready when you are.');
         root.classList.remove('portfolio-chat-closing');
         panel.hidden = false;
+        panel.inert = false;
         panel.setAttribute('aria-hidden', 'false');
         launcher.setAttribute('aria-expanded', 'true');
         root.classList.add('portfolio-chat-open');
@@ -173,6 +174,7 @@ if (root) {
         return;
       }
 
+      panel.inert = true;
       panel.setAttribute('aria-hidden', 'true');
       launcher.setAttribute('aria-expanded', 'false');
       root.classList.remove('portfolio-chat-open');
