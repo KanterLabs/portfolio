@@ -63,7 +63,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: startsWith(gitea.event.pull_request.head.ref, 'automation/working-on/main/')
+        if: startsWith(gitea.event.pull_request.head.ref, 'automation/working-on/main/') || gitea.event.pull_request.head.ref == 'infra/gitea-actions-main'
         with:
           ref: beta
           path: .working-on-beta
@@ -100,7 +100,14 @@ jobs:
               paths = git('diff', '--name-only', base + '...' + head).splitlines()
               allowed = {'.gitea/workflows/validate.yml', '.github/workflows/deploy.yml',
                          '.github/workflows/deploy-coolify.yml', '.github/workflows/portfolio-cloudflare.yml'}
-              assert paths and set(paths) <= allowed, 'Only CI migration files may bootstrap main'
+              dependencies = {'site/package.json', 'site/package-lock.json',
+                              'chat-worker/package.json', 'chat-worker/package-lock.json'}
+              assert paths and set(paths) <= allowed | dependencies, (
+                  'Only CI migration and matching beta dependency fixes may bootstrap main')
+              for path in set(paths) & dependencies:
+                  assert git('rev-parse', f'{head}:{path}') == git(
+                      '-C', '.working-on-beta', 'rev-parse', f'HEAD:{path}'), (
+                      f'{path} must match the dependencies tested on beta')
           PYCODE
 
   dependency-audit:
