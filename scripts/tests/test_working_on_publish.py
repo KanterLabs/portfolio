@@ -1,103 +1,146 @@
+"""Exercise nightly promotion using real divergent Git branches and a fake forge.
+
+Run with python3 -m unittest discover -s scripts/tests -p test_working_on_publish.py.
+The fixture covers unrelated beta work, check failures and timeouts, a moved
+PR head, and restarting after beta merged but main did not.
+"""
+
 from __future__ import annotations
 
-import io
+import datetime as dt
+import subprocess
 import sys
+import tempfile
 import unittest
-import urllib.error
-from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
-
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import working_on_publish as wp  # noqa: E402
 
 
-class FakeApi:
-    def __init__(self, pulls, schedule_exists=False):
-        self.pulls = pulls
-        self.schedule_exists = schedule_exists
-        self.calls = []
+DATA = Path("site/src/data/working-on.json")
+DAY = dt.date(2026, 12, 11)
+OLD = b'{"refreshedOn":"2026-11-25"}\n'
+NEW = b'{"refreshedOn":"2026-12-11"}\n'
+REMOTE = wp.Remote("forge.example", "KanterLabs", "portfolio")
+
+
+def git(cwd, *args):
+    return subprocess.check_output(["git", "-C", str(cwd), *args], text=True).strip()
+
+
+class Forge:
+    def __init__(self, checkout, origin):
+        self.checkout = checkout
+        self.origin = origin
+        self.pulls = {}
+        self.merges = []
+        self.state = {"beta": "success", "main": "success"}
+        self.moved_head = False
+
+    def ref(self, branch):
+        return git(self.origin, "rev-parse", "refs/heads/" + branch)
 
     def __call__(self, method, path, body=None):
-        self.calls.append((method, path, body))
-        if method == "GET":
-            return self.pulls
+        parts = path.split("/")
+        if method == "GET" and path.startswith("/pulls?"):
+            return [pr for pr in self.pulls.values() if not pr["merged"]]
         if method == "POST" and path == "/pulls":
-            return {"number": 31}
-        if method == "DELETE":
-            if not self.schedule_exists:
-                raise urllib.error.HTTPError(path, 404, "Not Found", {}, io.BytesIO())
-            self.schedule_exists = False
-        if method == "POST" and path.endswith("/merge"):
-            self.schedule_exists = True
-        return None
+            base, head = body["base"], body["head"]
+            number = len(self.pulls) + 1
+            self.pulls[number] = {
+                "number": number, "state": "open", "merged": False,
+                "head": {"ref": head, "sha": self.ref(head),
+                         "repo": {"full_name": "KanterLabs/portfolio"}},
+                "base": {"ref": base, "sha": self.ref(base)},
+            }
+            return self.pulls[number]
+        if method == "GET" and path.startswith("/branch_protections/"):
+            return {"enable_status_check": True, "status_check_contexts": ["ci"]}
+        if method == "GET" and path.startswith("/commits/"):
+            pr = next(pr for pr in self.pulls.values() if pr["head"]["sha"] == parts[2])
+            return {"statuses": [{"context": "ci", "status": self.state[pr["base"]["ref"]]}]}
+        if parts[1] == "pulls":
+            pr = self.pulls[int(parts[2])]
+            base, head = pr["base"]["ref"], pr["head"]["ref"]
+            pr["base"]["sha"] = self.ref(base)
+            pr["head"]["sha"] = "f" * 40 if self.moved_head else self.ref(head)
+            if method == "GET" and len(parts) == 3:
+                return pr
+            if method == "GET" and parts[3].startswith("files"):
+                return [{"filename": str(DATA), "status": "changed"}]
+            if method == "POST" and parts[3] == "merge":
+                assert body["head_commit_id"] == self.ref(head)
+                assert self.state[base] == "success"
+                assert not body.get("force_merge") and not body.get("merge_when_checks_succeed")
+                git(self.origin, "update-ref", "refs/heads/" + base, self.ref(head), self.ref(base))
+                self.merges.append(base)
+                pr.update(merged=True, state="closed")
+                return None
+        raise AssertionError((method, path, body))
 
 
-class ParseRemoteTest(unittest.TestCase):
-    def test_parses_https_remote_with_or_without_suffix(self):
-        for url in ("https://gitea.example/KanterLabs/portfolio.git", "https://gitea.example/KanterLabs/portfolio"):
-            self.assertEqual(wp.parse_remote(url), wp.Remote("gitea.example", "KanterLabs", "portfolio"))
+class NightlyPromotionTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.origin = root / "origin.git"
+        self.checkout = root / "checkout"
+        subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", str(self.origin)], check=True)
+        subprocess.run(["git", "clone", "-q", str(self.origin), str(self.checkout)], check=True)
+        git(self.checkout, "config", "user.name", "Portfolio fixture")
+        git(self.checkout, "config", "user.email", "portfolio@example.test")
+        data = self.checkout / DATA
+        data.parent.mkdir(parents=True)
+        data.write_bytes(OLD)
+        git(self.checkout, "add", str(DATA))
+        git(self.checkout, "commit", "-qm", "Production baseline")
+        git(self.checkout, "push", "-q", "origin", "main")
+        git(self.checkout, "checkout", "-qb", "beta")
+        (self.checkout / "unfinished.txt").write_text("beta only\n")
+        git(self.checkout, "add", "unfinished.txt")
+        git(self.checkout, "commit", "-qm", "Unrelated beta work")
+        git(self.checkout, "push", "-q", "origin", "beta")
+        self.forge = Forge(self.checkout, self.origin)
 
-    def test_rejects_ssh_remote(self):
-        with self.assertRaises(ValueError):
-            wp.parse_remote("git@gitea.example:KanterLabs/portfolio.git")
+    def publish(self):
+        wp.publish(self.checkout, REMOTE, self.forge, DAY, NEW, timeout=0)
 
+    def test_two_data_only_prs_on_divergent_branches(self):
+        main = self.forge.ref("main")
+        self.publish()
+        self.assertEqual(self.forge.merges, ["beta", "main"])
+        for branch in ("beta", "main"):
+            self.assertEqual(git(self.origin, "show", f"{branch}:{DATA}"), NEW.decode().strip())
+        self.assertEqual(git(self.origin, "diff", "--name-only", main, "main"), str(DATA))
+        self.assertIn("unfinished.txt", git(self.origin, "ls-tree", "--name-only", "beta"))
+        self.publish()
+        self.assertEqual(len(self.forge.pulls), 2)
 
-class PublishTest(unittest.TestCase):
-    def test_opens_a_pr_without_requesting_a_merge(self):
-        api = FakeApi(pulls=[{"number": 7, "head": {"ref": "feature"}, "base": {"ref": "beta"}}])
-        number = wp.publish(api, "chore/working-on-refresh", "beta", "abc123", "title", "body")
-        self.assertEqual(number, 31)
-        self.assertIn(("POST", "/pulls", {"head": "chore/working-on-refresh", "base": "beta",
-                                          "title": "title", "body": "body"}), api.calls)
-        self.assertFalse(api.schedule_exists)
-        self.assertFalse(any(method == "POST" and path.endswith("/merge")
-                             for method, path, _ in api.calls))
+    def test_pending_or_failed_beta_checks_cannot_open_main_pr(self):
+        for status in ("pending", "failure"):
+            self.forge.state["beta"] = status
+            with self.assertRaises(RuntimeError):
+                self.publish()
+            self.assertEqual(self.forge.merges, [])
+            self.assertEqual(len(self.forge.pulls), 1)
 
-    def test_reuses_an_open_refresh_pr_and_cancels_its_old_schedule(self):
-        open_pr = {"number": 12, "head": {"ref": "chore/working-on-refresh"}, "base": {"ref": "beta"}}
-        api = FakeApi(pulls=[open_pr], schedule_exists=True)
-        self.assertEqual(wp.publish(api, "chore/working-on-refresh", "beta", "def456", "t", "b"), 12)
-        methods = [(method, path) for method, path, _ in api.calls]
-        self.assertNotIn(("POST", "/pulls"), methods)
-        self.assertIn(("PATCH", "/pulls/12"), methods)
-        self.assertIn(("DELETE", "/pulls/12/merge"), methods)
-        self.assertNotIn(("POST", "/pulls/12/merge"), methods)
-        self.assertFalse(api.schedule_exists)
+    def test_retry_resumes_main_after_beta_merged(self):
+        self.forge.state["main"] = "failure"
+        with self.assertRaisesRegex(RuntimeError, "failed"):
+            self.publish()
+        self.assertEqual(self.forge.merges, ["beta"])
+        self.forge.state["main"] = "success"
+        self.publish()
+        self.assertEqual(self.forge.merges, ["beta", "main"])
+        self.assertEqual(len(self.forge.pulls), 2)
 
-    def test_cancellation_errors_do_not_report_a_manual_handoff(self):
-        for status in (403, 500):
-            with self.subTest(status=status):
-                api = FakeApi(pulls=[])
-
-                def failing_api(method, path, body=None):
-                    if method == "DELETE":
-                        raise urllib.error.HTTPError(path, status, "Failure", {}, io.BytesIO())
-                    return api(method, path, body)
-
-                with self.assertRaises(urllib.error.HTTPError) as caught:
-                    wp.publish(failing_api, "refresh", "beta", "abc123", "t", "b")
-                caught.exception.close()
-                self.assertFalse(api.schedule_exists)
-
-    def test_cli_identifies_the_commit_and_requests_manual_review(self):
-        api = FakeApi(pulls=[])
-        output = io.StringIO()
-        with patch.object(wp, "credential_token", return_value="test-token"), \
-                patch.object(wp, "gitea_api", return_value=api), redirect_stdout(output):
-            result = wp.main([
-                "--remote-url", "https://gitea.example/KanterLabs/portfolio.git",
-                "--head", "refresh", "--base", "beta", "--sha", "abcdef123456",
-                "--date", "2026-11-26",
-            ])
-        self.assertEqual(result, 0)
-        self.assertIn("awaiting manual review", output.getvalue())
-        body = next(body for method, path, body in api.calls if (method, path) == ("POST", "/pulls"))
-        self.assertIn("abcdef123456", body["body"])
-        self.assertIn("manual", body["body"])
-        self.assertFalse(api.schedule_exists)
+    def test_changed_remote_pr_head_is_rejected(self):
+        self.forge.moved_head = True
+        with self.assertRaisesRegex(RuntimeError, "head"):
+            self.publish()
+        self.assertEqual(self.forge.merges, [])
 
 
 if __name__ == "__main__":
