@@ -64,7 +64,7 @@ def gitea_api(remote: Remote, token: str) -> Api:
 
 
 DATA = "site/src/data/working-on.json"
-CHECK_TIMEOUT = 25 * 60
+CHECK_TIMEOUT = 90 * 60
 CHECK_INTERVAL = 15
 
 
