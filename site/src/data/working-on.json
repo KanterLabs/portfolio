@@ -1,18 +1,13 @@
 {
-  "refreshedOn": "2026-12-06",
-  "stripStart": "2026-11-06",
+  "refreshedOn": "2026-12-11",
+  "stripStart": "2026-11-11",
   "stripDays": 31,
-  "shippedSince": "2026-11-30",
+  "shippedSince": "2026-12-05",
   "projects": [
     {
       "name": "Data Center Tycoon",
       "kind": "Game",
       "activity": {
-        "2026-11-06": 1,
-        "2026-11-07": 4,
-        "2026-11-08": 4,
-        "2026-11-09": 4,
-        "2026-11-10": 2,
         "2026-11-11": 2,
         "2026-11-12": 4,
         "2026-11-13": 4,
@@ -38,24 +33,29 @@
         "2026-12-03": 4,
         "2026-12-04": 4,
         "2026-12-05": 4,
-        "2026-12-06": 4
+        "2026-12-06": 4,
+        "2026-12-07": 4,
+        "2026-12-08": 4,
+        "2026-12-09": 4,
+        "2026-12-10": 2,
+        "2026-12-11": 3
       },
-      "lastWorked": "2026-12-06",
+      "lastWorked": "2026-12-11",
       "shipped": [
         {
-          "kind": "perf",
-          "title": "Trial one analysis group on a selected pull request",
-          "date": "2026-12-06"
+          "kind": "feat",
+          "title": "Build and install custom servers at a colo",
+          "date": "2026-12-10"
         },
         {
-          "kind": "perf",
-          "title": "Parallelize independent nightly header checks",
-          "date": "2026-12-06"
+          "kind": "feat",
+          "title": "Simplify laptop apps and move the floor island",
+          "date": "2026-12-09"
         },
         {
-          "kind": "perf",
-          "title": "Split nightly builds and reduce PR runner waits",
-          "date": "2026-12-06"
+          "kind": "feat",
+          "title": "Give laptop apps native windows and one floor launcher",
+          "date": "2026-12-09"
         }
       ],
       "href": "/datacentertycoon"
@@ -64,11 +64,6 @@
       "name": "Homelab",
       "kind": "Infrastructure",
       "activity": {
-        "2026-11-06": 1,
-        "2026-11-07": 3,
-        "2026-11-08": 3,
-        "2026-11-09": 2,
-        "2026-11-10": 2,
         "2026-11-11": 3,
         "2026-11-12": 3,
         "2026-11-15": 4,
@@ -80,35 +75,40 @@
         "2026-11-21": 2,
         "2026-11-22": 1,
         "2026-11-23": 3,
-        "2026-11-24": 2,
+        "2026-11-24": 1,
         "2026-11-25": 3,
         "2026-11-26": 4,
         "2026-11-28": 1,
-        "2026-11-29": 4,
+        "2026-11-29": 3,
         "2026-11-30": 4,
-        "2026-12-01": 2,
+        "2026-12-01": 1,
         "2026-12-02": 2,
-        "2026-12-03": 2,
+        "2026-12-03": 1,
         "2026-12-04": 3,
         "2026-12-05": 1,
-        "2026-12-06": 3
+        "2026-12-06": 3,
+        "2026-12-07": 2,
+        "2026-12-08": 4,
+        "2026-12-09": 4,
+        "2026-12-10": 1,
+        "2026-12-11": 2
       },
-      "lastWorked": "2026-12-06",
+      "lastWorked": "2026-12-11",
       "shipped": [
         {
-          "kind": "perf",
-          "title": "Backfill queued DCT jobs within the live runner budget",
-          "date": "2026-12-06"
+          "kind": "feat",
+          "title": "Produce DCT Linux and Windows artifacts on gaming",
+          "date": "2026-12-11"
         },
         {
-          "kind": "perf",
-          "title": "Use spare runner capacity for queued DCT work",
-          "date": "2026-12-06"
+          "kind": "ops",
+          "title": "Publish ActionRunners admission decisions and attempt queue times",
+          "date": "2026-12-09"
         },
         {
-          "kind": "perf",
-          "title": "Prioritize ready DCT pull request tests within fleet limits",
-          "date": "2026-12-06"
+          "kind": "ops",
+          "title": "Poll signed DCT work after Windows resumes",
+          "date": "2026-12-09"
         }
       ],
       "href": "/projects/kanterlabs-homelab"
@@ -117,7 +117,6 @@
       "name": "ActionRunners",
       "kind": "CI platform",
       "activity": {
-        "2026-11-07": 3,
         "2026-11-12": 3,
         "2026-11-13": 2,
         "2026-11-15": 3,
@@ -132,24 +131,27 @@
         "2026-11-30": 3,
         "2026-12-01": 1,
         "2026-12-03": 1,
-        "2026-12-04": 3
+        "2026-12-04": 3,
+        "2026-12-07": 1,
+        "2026-12-08": 3,
+        "2026-12-09": 4
       },
-      "lastWorked": "2026-12-04",
+      "lastWorked": "2026-12-09",
       "shipped": [
         {
           "kind": "feat",
-          "title": "Show workflow attempt evidence and group finished jobs by run",
-          "date": "2026-12-04"
+          "title": "Count queue waits for quickly reclaimed runners",
+          "date": "2026-12-09"
         },
         {
           "kind": "feat",
-          "title": "Add a Memory panel to Now",
-          "date": "2026-12-04"
+          "title": "Measure queue waits per workflow attempt and show controller decisions",
+          "date": "2026-12-09"
         },
         {
           "kind": "feat",
-          "title": "Roll back a failed ingest instead of wedging the store",
-          "date": "2026-12-04"
+          "title": "Add owner session controls for the optional DCT CI producer",
+          "date": "2026-12-09"
         }
       ],
       "href": "/projects/actionrunners"
@@ -158,10 +160,6 @@
       "name": "Helm",
       "kind": "Lead project",
       "activity": {
-        "2026-11-06": 1,
-        "2026-11-07": 3,
-        "2026-11-08": 1,
-        "2026-11-09": 2,
         "2026-11-11": 4,
         "2026-11-12": 4,
         "2026-11-13": 2,
@@ -175,14 +173,26 @@
         "2026-11-25": 2,
         "2026-11-26": 2,
         "2026-11-29": 2,
-        "2026-11-30": 2
+        "2026-11-30": 2,
+        "2026-12-08": 4,
+        "2026-12-09": 3
       },
-      "lastWorked": "2026-11-30",
+      "lastWorked": "2026-12-09",
       "shipped": [
         {
           "kind": "feat",
-          "title": "Scope active agent task limits to each project",
-          "date": "2026-11-30"
+          "title": "Read release status from Gitea",
+          "date": "2026-12-09"
+        },
+        {
+          "kind": "feat",
+          "title": "Polish focused board scrolling and layout",
+          "date": "2026-12-09"
+        },
+        {
+          "kind": "feat",
+          "title": "Let a board column grow into focus",
+          "date": "2026-12-09"
         }
       ],
       "href": "/projects/helm"
@@ -200,9 +210,10 @@
         "2026-11-22": 2,
         "2026-11-23": 2,
         "2026-11-26": 2,
-        "2026-11-30": 2
+        "2026-11-30": 2,
+        "2026-12-07": 2
       },
-      "lastWorked": "2026-11-30",
+      "lastWorked": "2026-12-07",
       "shipped": []
     }
   ]
