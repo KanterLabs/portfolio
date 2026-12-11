@@ -66,3 +66,13 @@ previous digest automatically if verification fails.
 The production Cloudflare Worker and shared D1 database remain
 production-only; beta builds validate Worker code but do not create a public
 beta Worker.
+
+The Dev user timer refreshes the homepage activity every night at 23:45 local
+time, with up to five minutes of jitter. Each update gets a dated PR that
+changes only `site/src/data/working-on.json`. The publisher merges through
+required checks on beta, then opens a separate PR on the current main tip
+with the exact same file. A failed check stops the run. Restarting the service
+on the same day can resume a partial publication.
+
+Use `journalctl --user -u portfolio-working-on.service` to inspect the run and
+its PR numbers. The Dev timer and service definitions are in `scripts/systemd/`.

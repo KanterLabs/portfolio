@@ -62,7 +62,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Require beta promotion or the CI-only migration bootstrap
+      - uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: startsWith(gitea.event.pull_request.head.ref, 'automation/working-on/main/') || gitea.event.pull_request.head.ref == 'infra/gitea-actions-main'
+        with:
+          ref: beta
+          path: .working-on-beta
+          persist-credentials: false
+      - name: Verify the production promotion source
         env:
           HEAD_REF: ${{ gitea.event.pull_request.head.ref }}
           HEAD_REPOSITORY: ${{ gitea.event.pull_request.head.repo.full_name }}
@@ -71,15 +77,37 @@ jobs:
           HEAD_SHA: ${{ gitea.event.pull_request.head.sha }}
         run: |
           python3 - <<'PYCODE'
-          import os, subprocess
+          import os, re, subprocess
+
+          def git(*args):
+              return subprocess.check_output(['git', *args], text=True).strip()
+
           assert os.environ['HEAD_REPOSITORY'] == os.environ['TARGET_REPOSITORY']
-          if os.environ['HEAD_REF'] != 'beta':
-              assert os.environ['HEAD_REF'] == 'infra/gitea-actions-main'
-              paths = subprocess.check_output(['git', 'diff', '--name-only',
-                  os.environ['BASE_SHA'] + '...' + os.environ['HEAD_SHA']], text=True).splitlines()
+          ref, base, head = (os.environ[key] for key in ('HEAD_REF', 'BASE_SHA', 'HEAD_SHA'))
+          if re.fullmatch(r'automation/working-on/main/\d{4}-\d{2}-\d{2}', ref):
+              path = 'site/src/data/working-on.json'
+              assert git('rev-list', '--parents', '-n', '1', head) == f'{head} {base}', (
+                  'Activity promotion must be one commit based on current main')
+              assert git('diff', '--raw', '--no-renames', base, head).split()[0:2] == [
+                  ':100644', '100644'], 'Activity must remain a regular data file'
+              assert git('diff', '--name-status', '--no-renames', base, head) == f'M\t{path}', (
+                  'Activity promotion may only update the activity JSON')
+              assert git('rev-parse', f'{head}:{path}') == git(
+                  '-C', '.working-on-beta', 'rev-parse', f'HEAD:{path}'), (
+                  'Production must receive the data already merged to beta')
+          elif ref != 'beta':
+              assert ref == 'infra/gitea-actions-main'
+              paths = git('diff', '--name-only', base + '...' + head).splitlines()
               allowed = {'.gitea/workflows/validate.yml', '.github/workflows/deploy.yml',
                          '.github/workflows/deploy-coolify.yml', '.github/workflows/portfolio-cloudflare.yml'}
-              assert paths and set(paths) <= allowed, 'Only CI migration files may bootstrap main'
+              dependencies = {'site/package.json', 'site/package-lock.json',
+                              'chat-worker/package.json', 'chat-worker/package-lock.json'}
+              assert paths and set(paths) <= allowed | dependencies, (
+                  'Only CI migration and matching beta dependency fixes may bootstrap main')
+              for path in set(paths) & dependencies:
+                  assert git('rev-parse', f'{head}:{path}') == git(
+                      '-C', '.working-on-beta', 'rev-parse', f'HEAD:{path}'), (
+                      f'{path} must match the dependencies tested on beta')
           PYCODE
 
   dependency-audit:
