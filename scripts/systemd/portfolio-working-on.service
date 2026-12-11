@@ -7,5 +7,6 @@ After=network-online.target
 Type=oneshot
 UMask=0077
 NoNewPrivileges=yes
-TimeoutStartSec=55min
+# Allow both PRs to wait through runner contention, plus setup and cleanup.
+TimeoutStartSec=185min
 ExecStart=/bin/bash %h/.local/libexec/portfolio-working-on-nightly.sh
