@@ -1,16 +1,13 @@
 {
-  "refreshedOn": "2026-12-11",
-  "stripStart": "2026-11-11",
+  "refreshedOn": "2026-12-14",
+  "stripStart": "2026-11-14",
   "stripDays": 31,
-  "shippedSince": "2026-12-05",
+  "shippedSince": "2026-12-08",
   "projects": [
     {
       "name": "Data Center Tycoon",
       "kind": "Game",
       "activity": {
-        "2026-11-11": 2,
-        "2026-11-12": 4,
-        "2026-11-13": 4,
         "2026-11-14": 4,
         "2026-11-15": 4,
         "2026-11-16": 4,
@@ -38,24 +35,27 @@
         "2026-12-08": 4,
         "2026-12-09": 4,
         "2026-12-10": 2,
-        "2026-12-11": 3
+        "2026-12-11": 4,
+        "2026-12-12": 4,
+        "2026-12-13": 4,
+        "2026-12-14": 4
       },
-      "lastWorked": "2026-12-11",
+      "lastWorked": "2026-12-14",
       "shipped": [
         {
           "kind": "feat",
-          "title": "Build and install custom servers at a colo",
-          "date": "2026-12-10"
+          "title": "Add five playable companies and refresh the dock and notifications",
+          "date": "2026-12-14"
         },
         {
           "kind": "feat",
-          "title": "Simplify laptop apps and move the floor island",
-          "date": "2026-12-09"
+          "title": "Sell live model plans on GPU clusters and separate premium rentals",
+          "date": "2026-12-14"
         },
         {
           "kind": "feat",
-          "title": "Give laptop apps native windows and one floor launcher",
-          "date": "2026-12-09"
+          "title": "Add a release agenda, product details and launch reminders",
+          "date": "2026-12-14"
         }
       ],
       "href": "/datacentertycoon"
@@ -64,8 +64,6 @@
       "name": "Homelab",
       "kind": "Infrastructure",
       "activity": {
-        "2026-11-11": 3,
-        "2026-11-12": 3,
         "2026-11-15": 4,
         "2026-11-16": 4,
         "2026-11-17": 2,
@@ -91,24 +89,27 @@
         "2026-12-08": 4,
         "2026-12-09": 4,
         "2026-12-10": 1,
-        "2026-12-11": 2
+        "2026-12-11": 3,
+        "2026-12-12": 2,
+        "2026-12-13": 2,
+        "2026-12-14": 2
       },
-      "lastWorked": "2026-12-11",
+      "lastWorked": "2026-12-14",
       "shipped": [
+        {
+          "kind": "ops",
+          "title": "Publish Gitea PR titles with recent ActionRunners runs",
+          "date": "2026-12-13"
+        },
+        {
+          "kind": "ops",
+          "title": "Start the gaming PC build receiver without a console window",
+          "date": "2026-12-12"
+        },
         {
           "kind": "feat",
           "title": "Produce DCT Linux and Windows artifacts on gaming",
           "date": "2026-12-11"
-        },
-        {
-          "kind": "ops",
-          "title": "Publish ActionRunners admission decisions and attempt queue times",
-          "date": "2026-12-09"
-        },
-        {
-          "kind": "ops",
-          "title": "Poll signed DCT work after Windows resumes",
-          "date": "2026-12-09"
         }
       ],
       "href": "/projects/kanterlabs-homelab"
@@ -117,8 +118,6 @@
       "name": "ActionRunners",
       "kind": "CI platform",
       "activity": {
-        "2026-11-12": 3,
-        "2026-11-13": 2,
         "2026-11-15": 3,
         "2026-11-16": 3,
         "2026-11-19": 2,
@@ -134,23 +133,25 @@
         "2026-12-04": 3,
         "2026-12-07": 1,
         "2026-12-08": 3,
-        "2026-12-09": 4
+        "2026-12-09": 4,
+        "2026-12-13": 3,
+        "2026-12-14": 1
       },
-      "lastWorked": "2026-12-09",
+      "lastWorked": "2026-12-14",
       "shipped": [
         {
           "kind": "feat",
+          "title": "Show and search Gitea PR titles alongside run badges",
+          "date": "2026-12-13"
+        },
+        {
+          "kind": "feat",
+          "title": "Show and filter Gitea Actions runs by pull request",
+          "date": "2026-12-13"
+        },
+        {
+          "kind": "feat",
           "title": "Count queue waits for quickly reclaimed runners",
-          "date": "2026-12-09"
-        },
-        {
-          "kind": "feat",
-          "title": "Measure queue waits per workflow attempt and show controller decisions",
-          "date": "2026-12-09"
-        },
-        {
-          "kind": "feat",
-          "title": "Add owner session controls for the optional DCT CI producer",
           "date": "2026-12-09"
         }
       ],
@@ -160,9 +161,6 @@
       "name": "Helm",
       "kind": "Lead project",
       "activity": {
-        "2026-11-11": 4,
-        "2026-11-12": 4,
-        "2026-11-13": 2,
         "2026-11-14": 4,
         "2026-11-15": 1,
         "2026-11-16": 2,
@@ -175,23 +173,24 @@
         "2026-11-29": 2,
         "2026-11-30": 2,
         "2026-12-08": 4,
-        "2026-12-09": 3
+        "2026-12-09": 3,
+        "2026-12-11": 3
       },
-      "lastWorked": "2026-12-09",
+      "lastWorked": "2026-12-11",
       "shipped": [
         {
           "kind": "feat",
+          "title": "Verify role changes during an auth status outage on the live workspace",
+          "date": "2026-12-11"
+        },
+        {
+          "kind": "feat",
+          "title": "Build Helm\u2019s review, intake and progress workspace with live scoped updates",
+          "date": "2026-12-11"
+        },
+        {
+          "kind": "feat",
           "title": "Read release status from Gitea",
-          "date": "2026-12-09"
-        },
-        {
-          "kind": "feat",
-          "title": "Polish focused board scrolling and layout",
-          "date": "2026-12-09"
-        },
-        {
-          "kind": "feat",
-          "title": "Let a board column grow into focus",
           "date": "2026-12-09"
         }
       ],
@@ -201,8 +200,6 @@
       "name": "Lab dashboard",
       "kind": "Monitoring",
       "activity": {
-        "2026-11-11": 3,
-        "2026-11-12": 3,
         "2026-11-14": 2,
         "2026-11-15": 3,
         "2026-11-16": 2,
