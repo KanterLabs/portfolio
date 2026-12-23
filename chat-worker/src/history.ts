@@ -1,15 +1,8 @@
-/**
- * Best-effort persistence for accepted chat exchanges.
- *
- * The chat endpoint must continue to work when the D1 binding is not present
- * (for example, in a local preview) or when D1 is temporarily unavailable.
- * Consequently, both persistence operations deliberately swallow database
- * errors and never make the caller's request fail.
- */
+/** Admission is atomic at the D1 primary. Final response logging is best effort. */
 
 export interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike;
-  run(): Promise<unknown>;
+  run(): Promise<{ success: boolean; meta?: { changes?: number } }>;
 }
 
 export interface D1DatabaseLike {
@@ -19,14 +12,9 @@ export interface D1DatabaseLike {
 export type ChatExchangeTerminalStatus = 'completed' | 'error' | 'aborted';
 
 export interface StartChatExchangeInput {
-  visitorId: string;
   environment?: string | null;
   pagePath: string;
   userMessage: string;
-  /** The validated history sent by the client. */
-  history?: readonly unknown[];
-  /** Alias for callers that name the persisted field explicitly. */
-  requestHistory?: readonly unknown[];
   sources?: readonly unknown[];
   model?: string | null;
   knowledgeVersion?: string | null;
@@ -62,7 +50,10 @@ const START_EXCHANGE_SQL = `
     started_at,
     completed_at,
     duration_ms
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  )
+  SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+  WHERE NOT EXISTS (SELECT 1 FROM chat_exchanges WHERE started_at >= ? LIMIT 1 OFFSET 11)
+    AND NOT EXISTS (SELECT 1 FROM chat_exchanges WHERE started_at >= ? LIMIT 1 OFFSET 199)
 `;
 
 const FINALIZE_EXCHANGE_SQL = `
@@ -103,54 +94,57 @@ function durationSince(startedAt: string): number {
   return Math.max(0, Date.now() - startedMillis);
 }
 
-/**
- * Create an exchange id and attempt to persist its initial `started` row.
- *
- * The returned handle is available to the caller even when `db` is undefined
- * or a D1 operation fails, allowing the request path to remain unaffected.
- */
+const DAY_MS = 86_400_000;
+export const RETENTION_DAYS = 30;
+const RETENTION_MS = RETENTION_DAYS * DAY_MS;
+
+// The counts and insert share one SQLite write statement. Count all attempts,
+// even if the caller disconnects or the model later fails. A full window
+// (12/minute or 200/day) leaves the database unchanged.
 export async function startChatExchange(
-  db: D1DatabaseLike | null | undefined,
+  db: D1DatabaseLike,
   input: StartChatExchangeInput,
-): Promise<ChatExchangeHandle> {
-  const exchange: ChatExchangeHandle = {
-    id: crypto.randomUUID(),
-    startedAt: new Date().toISOString(),
-  };
+): Promise<ChatExchangeHandle | null> {
+  const now = Date.now();
+  const id = crypto.randomUUID();
+  const startedAt = new Date(now).toISOString();
+  const result = await db.prepare(START_EXCHANGE_SQL).bind(
+    id,
+    '', // Preserve the existing NOT NULL column without retaining visitor IDs.
+    input.environment ?? 'unknown',
+    input.pagePath,
+    input.userMessage,
+    '[]', // Do not duplicate previous turns in each transcript.
+    null,
+    jsonArray(input.sources),
+    input.model ?? null,
+    input.knowledgeVersion ?? null,
+    'started',
+    null,
+    startedAt,
+    null,
+    null,
+    new Date(now - 60_000).toISOString(),
+    new Date(now - DAY_MS).toISOString(),
+  ).run();
+  if (!result.success || result.meta?.changes === undefined) throw new Error('Admission unavailable');
+  if (result.meta.changes === 0) return null;
+  if (result.meta.changes !== 1) throw new Error('Unexpected admission result');
+  return { id, startedAt };
+}
 
-  if (!db) {
-    return exchange;
-  }
+export async function expireHistory(db: D1DatabaseLike, now: number): Promise<void> {
+  const activation = await db.prepare(
+    'INSERT OR IGNORE INTO chat_retention (singleton, activated_at) VALUES (1, ?)',
+  ).bind(new Date(now).toISOString()).run();
+  if (!activation.success) throw new Error('Retention activation failed');
 
-  try {
-    const history = jsonArray(input.requestHistory ?? input.history);
-    const sources = jsonArray(input.sources);
-
-    await db
-      .prepare(START_EXCHANGE_SQL)
-      .bind(
-        exchange.id,
-        input.visitorId,
-        input.environment ?? 'unknown',
-        input.pagePath,
-        input.userMessage,
-        history,
-        null,
-        sources,
-        input.model ?? null,
-        input.knowledgeVersion ?? null,
-        'started',
-        null,
-        exchange.startedAt,
-        null,
-        null,
-      )
-      .run();
-  } catch {
-    // History is diagnostic only; a D1 failure must never fail chat.
-  }
-
-  return exchange;
+  const cutoff = new Date(now - RETENTION_MS).toISOString();
+  const result = await db.prepare(`DELETE FROM chat_exchanges
+    WHERE started_at < ? AND EXISTS (
+      SELECT 1 FROM chat_retention WHERE singleton = 1 AND activated_at <= ?
+    )`).bind(cutoff, cutoff).run();
+  if (!result.success) throw new Error('Transcript expiry failed');
 }
 
 /**

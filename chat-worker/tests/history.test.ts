@@ -25,9 +25,9 @@ class FakeStatement implements D1PreparedStatementLike {
     return this;
   }
 
-  async run(): Promise<unknown> {
+  async run() {
     this.call.runCalls += 1;
-    return { success: true };
+    return { success: true, meta: { changes: 1 } };
   }
 }
 
@@ -51,17 +51,15 @@ afterEach(() => {
 });
 
 describe('chat exchange history persistence', () => {
-  it('inserts a started exchange with JSON request fields', async () => {
+  it('reserves one exchange without a persistent visitor ID or repeated messages', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-08-23T10:00:00.000Z'));
     const db = new FakeDatabase();
 
     const exchange = await startChatExchange(db, {
-      visitorId: 'visitor-123',
       environment: 'beta',
       pagePath: '/projects/helm',
       userMessage: 'How does it work?',
-      history: [{ role: 'user', content: 'Hello' }],
       sources: [{ title: 'Helm', href: '/projects/helm' }],
       model: 'gpt-5.6-luna',
       knowledgeVersion: '2026-08-18',
@@ -75,13 +73,13 @@ describe('chat exchange history persistence', () => {
     expect(db.calls[0]?.query).toMatch(/INSERT INTO chat_exchanges/);
     expect(db.calls[0]?.query).toContain('request_history');
     expect(db.calls[0]?.query).toContain('knowledge_version');
-    expect(db.calls[0]?.values).toEqual([
-      exchange.id,
-      'visitor-123',
+    expect(db.calls[0]?.values.slice(0, 15)).toEqual([
+      exchange!.id,
+      '',
       'beta',
       '/projects/helm',
       'How does it work?',
-      '[{"role":"user","content":"Hello"}]',
+      '[]',
       null,
       '[{"title":"Helm","href":"/projects/helm"}]',
       'gpt-5.6-luna',
@@ -100,14 +98,12 @@ describe('chat exchange history persistence', () => {
     vi.setSystemTime(new Date('2026-08-23T10:00:00.000Z'));
     const db = new FakeDatabase();
     const exchange = await startChatExchange(db, {
-      visitorId: 'visitor-123',
       pagePath: '/',
       userMessage: 'Hi',
-      history: [],
     });
 
     vi.setSystemTime(new Date('2026-08-23T10:00:01.250Z'));
-    await finalizeChatExchange(db, exchange, {
+    await finalizeChatExchange(db, exchange!, {
       status: 'error',
       assistantMessage: 'Sorry, I could not answer that.',
       errorCode: ' UPSTREAM_ERROR ',
@@ -121,37 +117,19 @@ describe('chat exchange history persistence', () => {
       'upstream_error',
       '2026-08-23T10:00:01.250Z',
       1250,
-      exchange.id,
+      exchange!.id,
     ]);
   });
 
-  it('makes a missing database a no-op and keeps a usable handle', async () => {
-    const exchange = await startChatExchange(undefined, {
-      visitorId: 'visitor-123',
-      pagePath: '/',
-      userMessage: 'Hi',
-    });
-
-    await expect(
-      finalizeChatExchange(undefined, exchange, { status: 'aborted' }),
-    ).resolves.toBeUndefined();
-    expect(exchange.id).toEqual(expect.any(String));
-  });
-
-  it('swallows D1 failures in both persistence paths', async () => {
+  it('fails closed on admission but treats finalization as best effort', async () => {
     const db = new FakeDatabase();
     db.fail = true;
-
-    const exchange = await startChatExchange(db, {
-      visitorId: 'visitor-123',
-      pagePath: '/',
-      userMessage: 'Hi',
-    });
-    expect(exchange).toEqual({ id: expect.any(String), startedAt: expect.any(String) });
-
-    await expect(
-      finalizeChatExchange(db, exchange, { status: 'completed', assistantText: 'Done' }),
-    ).resolves.toBeUndefined();
+    await expect(startChatExchange(db, {
+      pagePath: '/', userMessage: 'Hi',
+    })).rejects.toThrow();
+    await expect(finalizeChatExchange(db, {
+      id: 'fixture', startedAt: new Date().toISOString(),
+    }, { status: 'completed', assistantText: 'Done' })).resolves.toBeUndefined();
   });
 
   it('rejects unsafe error details instead of persisting them', () => {

@@ -55,8 +55,8 @@ class Forge:
                 "base": {"ref": base, "sha": self.ref(base)},
             }
             return self.pulls[number]
-        if method == "GET" and path.startswith("/branch_protections/"):
-            return {"enable_status_check": True, "status_check_contexts": ["ci"]}
+        if method == "GET" and path.startswith("/branches/"):
+            return {"protected": True, "enable_status_check": True, "status_check_contexts": ["ci"]}
         if method == "GET" and path.startswith("/commits/"):
             pr = next(pr for pr in self.pulls.values() if pr["head"]["sha"] == parts[2])
             return {"statuses": [{"context": "ci", "status": self.state[pr["base"]["ref"]]}]}

@@ -9,12 +9,21 @@ const env = {
   ALLOWED_ORIGIN: origin,
   OPENAI_MODEL: 'gpt-5.6-luna',
 };
+const admission = {
+  CHAT_RATE: { limit: async () => ({ success: true }) },
+  CHAT_HISTORY: {
+    prepare: () => ({
+      bind() { return this; },
+      async run() { return { success: true, meta: { changes: 1 } }; },
+    }),
+  },
+};
 const visitorId = '123e4567-e89b-12d3-a456-426614174000';
 
 function post(body: unknown) {
   return new Request(`${origin}/api/chat`, {
     method: 'POST',
-    headers: { Origin: origin, 'Content-Type': 'application/json' },
+    headers: { 'CF-Connecting-IP': '192.0.2.1', Origin: origin, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
 }
@@ -51,6 +60,8 @@ describe('portfolio chat Worker endpoints', () => {
       knowledgeVersion: KNOWLEDGE_VERSION,
       configured: false,
       historyConfigured: false,
+      rateLimitConfigured: false,
+      retentionDays: null,
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -77,7 +88,7 @@ describe('portfolio chat Worker endpoints', () => {
         headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' },
         body: '{}',
       }),
-      { ...env, OPENAI_API_KEY: 'test-key' },
+      { ...env, ...admission, OPENAI_API_KEY: 'test-key' },
       {} as ExecutionContext,
     );
     expect(badOrigin.status).toBe(403);
@@ -125,7 +136,7 @@ describe('portfolio chat Worker endpoints', () => {
 
     const response = await worker.fetch(
       post({ message: 'What is Helm?', history: [], pagePath: '/projects/helm', visitorId }),
-      { ...env, OPENAI_API_KEY: 'test-key' },
+      { ...env, ...admission, OPENAI_API_KEY: 'test-key' },
       {} as ExecutionContext,
     );
 
@@ -147,7 +158,7 @@ describe('portfolio chat Worker endpoints', () => {
             return this;
           },
           async run() {
-            return { success: true };
+            return { success: true, meta: { changes: 1 } };
           },
         };
       },
@@ -173,7 +184,7 @@ describe('portfolio chat Worker endpoints', () => {
         pagePath: '/projects/helm',
         visitorId,
       }),
-      { ...env, OPENAI_API_KEY: 'test-key', CHAT_HISTORY: database },
+      { ...env, ...admission, OPENAI_API_KEY: 'test-key', CHAT_HISTORY: database },
       ctx,
     );
 
@@ -183,11 +194,11 @@ describe('portfolio chat Worker endpoints', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0]?.query).toContain('INSERT INTO chat_exchanges');
     expect(calls[0]?.values).toEqual(expect.arrayContaining([
-      visitorId,
+      '',
       'beta',
       '/projects/helm',
       'Store this question',
-      '[{"role":"assistant","content":"Earlier answer"}]',
+      '[]',
     ]));
     expect(calls[1]?.query).toContain('UPDATE chat_exchanges');
     expect(calls[1]?.values[0]).toBe('completed');
@@ -202,7 +213,7 @@ describe('portfolio chat Worker endpoints', () => {
 
     const response = await worker.fetch(
       post({ message: 'Hello', history: [], pagePath: '/', visitorId }),
-      { ...env, OPENAI_API_KEY: 'test-key' },
+      { ...env, ...admission, OPENAI_API_KEY: 'test-key' },
       {} as ExecutionContext,
     );
     expect(response.status).toBe(502);

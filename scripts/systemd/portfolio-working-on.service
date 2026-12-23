@@ -9,4 +9,5 @@ UMask=0077
 NoNewPrivileges=yes
 # Allow both PRs to wait through runner contention, plus setup and cleanup.
 TimeoutStartSec=185min
-ExecStart=/bin/bash %h/.local/libexec/portfolio-working-on-nightly.sh
+LoadCredentialEncrypted=portfolio-token:%h/.config/portfolio-working-on/portfolio-token.cred
+ExecStart=/bin/bash %h/.local/libexec/portfolio-working-on/current/working_on_nightly.sh
