@@ -69,24 +69,35 @@ export async function parseChatRequest(request: Request): Promise<ValidationResu
     return issue('body_too_large', 413);
   }
 
-  let body: ArrayBuffer;
-  try {
-    body = await request.arrayBuffer();
-  } catch {
-    return issue('invalid_body');
-  }
-  if (body.byteLength > MAX_BODY_BYTES) {
-    return issue('body_too_large', 413);
-  }
-
   const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   if (contentType !== 'application/json') {
     return issue('invalid_content_type', 415);
   }
 
+  if (!request.body) return issue('invalid_body');
+  const reader = request.body.getReader();
+  const bytes = new Uint8Array(MAX_BODY_BYTES);
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > MAX_BODY_BYTES - length) {
+        void reader.cancel().catch(() => {});
+        return issue('body_too_large', 413);
+      }
+      bytes.set(value, length);
+      length += value.byteLength;
+    }
+  } catch {
+    return issue('invalid_body');
+  } finally {
+    reader.releaseLock();
+  }
+
   let parsed: unknown;
   try {
-    parsed = JSON.parse(new TextDecoder().decode(body));
+    parsed = JSON.parse(new TextDecoder().decode(bytes.subarray(0, length)));
   } catch {
     return issue('invalid_json');
   }

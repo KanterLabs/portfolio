@@ -87,12 +87,22 @@ test('chat renders on the homepage and project pages when enabled', async ({ pag
   }
 });
 
-test('discloses that chat content is stored', async ({ page }) => {
+test('discloses storage without promising expiry when the Worker lacks that policy', async ({ page }) => {
+  await page.route('**/api/chat/health', route => route.fulfill({ json: { historyConfigured: true } }));
+  await page.goto('/');
+  const checked = page.waitForResponse('**/api/chat/health');
+  await openChat(page);
+  await checked;
+  await expect(page.locator('.portfolio-chat-privacy')).toContainText('Chats are stored to improve this assistant.');
+});
+
+test('discloses the retention period when the Worker confirms it', async ({ page }) => {
+  await page.route('**/api/chat/health', route => route.fulfill({ json: { historyConfigured: true, retentionDays: 30 } }));
   await page.goto('/');
   await openChat(page);
 
   await expect(page.locator('.portfolio-chat-privacy')).toContainText(
-    'Chats are stored to improve this assistant.',
+    'Chats are stored for 30 days to improve this assistant.',
   );
 });
 

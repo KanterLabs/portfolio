@@ -1,5 +1,5 @@
 import { KNOWLEDGE_VERSION, retrieveKnowledge, sourceRefs } from './knowledge.ts';
-import { finalizeChatExchange, startChatExchange, type ChatExchangeHandle } from './history.ts';
+import { RETENTION_DAYS, expireHistory, finalizeChatExchange, startChatExchange, type ChatExchangeHandle } from './history.ts';
 import { DEFAULT_MODEL, SYSTEM_INSTRUCTIONS, buildPromptInput } from './prompt.ts';
 import { createErrorStream, transformUpstreamSse } from './sse.ts';
 import { isAllowedOrigin, parseChatRequest } from './validation.ts';
@@ -18,7 +18,7 @@ const STREAM_HEADERS = {
   Connection: 'keep-alive',
 };
 
-export const UPSTREAM_TIMEOUT_MS = 30_000;
+const UPSTREAM_TIMEOUT_MS = 30_000;
 
 function jsonResponse(body: unknown, status = 200, origin?: string): Response {
   const headers = new Headers(JSON_HEADERS);
@@ -65,6 +65,12 @@ function validationResponse(
   return streamResponse(createErrorStream(sources, code), status, origin);
 }
 
+function rateLimited(origin?: string): Response {
+  const response = validationResponse('rate_limited', 429, origin);
+  response.headers.set('Retry-After', '60');
+  return response;
+}
+
 function healthResponse(env: Env): Response {
   return jsonResponse({
     status: 'ok',
@@ -73,6 +79,8 @@ function healthResponse(env: Env): Response {
     knowledgeVersion: KNOWLEDGE_VERSION,
     configured: Boolean(env.OPENAI_API_KEY?.trim()),
     historyConfigured: Boolean(env.CHAT_HISTORY),
+    rateLimitConfigured: Boolean(env.CHAT_RATE),
+    retentionDays: env.CHAT_HISTORY ? RETENTION_DAYS : null,
   });
 }
 
@@ -117,24 +125,33 @@ async function chatResponse(
   const selectedEntries = retrieveKnowledge(request.message, request.pagePath);
   const sources = sourceRefs(selectedEntries);
   const origin = env.ALLOWED_ORIGIN;
-  const exchange = await startChatExchange(env.CHAT_HISTORY, {
-    visitorId: request.visitorId,
-    environment: env.APP_ENV,
-    pagePath: request.pagePath,
-    userMessage: request.message,
-    history: request.history,
-    sources,
-    model: env.OPENAI_MODEL ?? DEFAULT_MODEL,
-    knowledgeVersion: KNOWLEDGE_VERSION,
-  });
-
   if (!env.OPENAI_API_KEY?.trim()) {
-    finishExchange(ctx, env, exchange, 'error', null, 'not_configured');
     return validationResponse('not_configured', 503, origin, sources);
   }
   if ((env.OPENAI_MODEL ?? DEFAULT_MODEL) !== DEFAULT_MODEL) {
-    finishExchange(ctx, env, exchange, 'error', null, 'configuration_error');
     return validationResponse('configuration_error', 500, origin, sources);
+  }
+  const client = httpRequest.headers.get('CF-Connecting-IP');
+  if (!client || !env.CHAT_RATE || !env.CHAT_HISTORY) {
+    return validationResponse('admission_unavailable', 503, origin);
+  }
+  let exchange: ChatExchangeHandle | null;
+  try {
+    // Only Cloudflare supplies the edge identity. Neither Origin nor the
+    // caller-selected visitor ID is an abuse control.
+    const admission = await env.CHAT_RATE.limit({ key: client });
+    if (!admission.success) return rateLimited(origin);
+    exchange = await startChatExchange(env.CHAT_HISTORY, {
+      environment: env.APP_ENV,
+      pagePath: request.pagePath,
+      userMessage: request.message,
+      sources,
+      model: env.OPENAI_MODEL ?? DEFAULT_MODEL,
+      knowledgeVersion: KNOWLEDGE_VERSION,
+    });
+    if (!exchange) return rateLimited(origin);
+  } catch {
+    return validationResponse('admission_unavailable', 503, origin);
   }
 
   const abortController = new AbortController();
@@ -189,7 +206,7 @@ async function chatResponse(
   );
 }
 
-export async function handleRequest(
+async function handleRequest(
   request: Request,
   env: Env,
   ctx: ExecutionContext,
@@ -219,6 +236,11 @@ export async function handleRequest(
 }
 
 const worker = {
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
+    if (!env.CHAT_HISTORY) throw new Error('Missing chat history binding');
+    await expireHistory(env.CHAT_HISTORY, event.scheduledTime);
+  },
+
   fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
     return handleRequest(request, env, _ctx);
   },

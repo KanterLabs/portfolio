@@ -1,38 +1,32 @@
 #!/usr/bin/env bash
-# Nightly refresh of the homepage "What I'm working on" data, run on the dev
-# host by the portfolio-working-on systemd user timer (scripts/systemd/).
-#
-# Keeps a dedicated clone of the canonical repository and regenerates
-# site/src/data/working-on.json with the generator from the tip of the target
-# branch. `beta` is protected (no direct pushes; merges need the Validate
-# Portfolio checks), so a changed refresh is force-pushed to its own branch and
-# working_on_publish.py opens or updates the PR for Shane's manual review and
-# merge after checks pass. Shane's merge triggers the normal beta deploy.
+# Run a versioned installation. Never select executable files from a Git fetch.
 set -euo pipefail
+umask 077
+export PATH=/usr/bin:/bin
+install_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+cd "$install_dir"
+remote=https://gitea.home.shanekanterman.dev/KanterLabs/portfolio.git
+state="$HOME/.local/state/portfolio-working-on"
+checkout="$state/publisher"
+mkdir -p "$state"
+exec 9>"$state/portfolio.lock"
+flock -n 9
 
-remote=${WORKING_ON_REMOTE:-https://gitea.home.shanekanterman.dev/KanterLabs/portfolio.git}
-branch=${WORKING_ON_BRANCH:-beta}
-refresh_branch=${WORKING_ON_REFRESH_BRANCH:-chore/working-on-refresh}
-checkout=${WORKING_ON_CHECKOUT:-$HOME/.local/state/portfolio-working-on/portfolio}
-data=site/src/data/working-on.json
+output=$(mktemp -d "$state/activity-XXXXXXXX")
+trap 'rm -f -- "$output/snapshot.json"; rmdir -- "$output"' EXIT
+python3 -I "$install_dir/working_on_collect.py" "$output/snapshot.json"
+if [[ ${1:-} == --collect-only ]]; then exit 0; fi
 
-if [ ! -d "$checkout/.git" ]; then
-  mkdir -p "$(dirname "$checkout")"
-  git clone --quiet --branch "$branch" "$remote" "$checkout"
+# Reset inherited credential helpers for this process only. The remaining
+# helper accepts exactly one repository and reads a systemd credential.
+: "${CREDENTIALS_DIRECTORY:?Missing publisher credentials}"
+export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=4
+export GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=
+export GIT_CONFIG_KEY_1=credential.useHttpPath GIT_CONFIG_VALUE_1=true
+export GIT_CONFIG_KEY_2=credential.helper GIT_CONFIG_VALUE_2="!/usr/bin/python3 -I '$install_dir/working_on_credential.py'"
+export GIT_CONFIG_KEY_3=http.followRedirects GIT_CONFIG_VALUE_3=false
+if [[ ! -d "$checkout/.git" ]]; then
+  git clone --quiet --no-checkout --branch beta "$remote" "$checkout"
 fi
 cd "$checkout"
-
-git fetch --quiet origin "$branch"
-git checkout --quiet --force -B "$refresh_branch" "origin/$branch"
-git clean -fdq
-python3 scripts/working_on.py
-if git diff --quiet -- "$data"; then
-  echo "working-on: no change"
-  exit 0
-fi
-git add -- "$data"
-git commit --quiet -m "chore(working-on): refresh for $(date +%F)"
-git push --quiet --force origin "HEAD:refs/heads/$refresh_branch"
-python3 scripts/working_on_publish.py \
-  --remote-url "$remote" --head "$refresh_branch" --base "$branch" \
-  --sha "$(git rev-parse HEAD)" --date "$(date +%F)"
+python3 -I "$install_dir/working_on_publish.py" --remote-url "$remote" --snapshot "$output/snapshot.json" "$@"

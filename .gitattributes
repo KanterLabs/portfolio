@@ -12,3 +12,9 @@ site/public/projects/actionrunners/*.mp4 linguist-generated=true
 site/public/projects/actionrunners/*.webm linguist-generated=true
 site/public/projects/actionrunners/*.webp linguist-generated=true
 site/public/og/project-actionrunners.jpg linguist-generated=true
+
+# Site favicons: Zeus's idle frame from the KanterLabs pet sprite sheet, built
+# by site/scripts/build-favicon.py. Binary image exports, not authored source.
+site/public/favicon.svg linguist-generated=true
+site/public/favicon.ico linguist-generated=true
+site/public/apple-touch-icon.png linguist-generated=true

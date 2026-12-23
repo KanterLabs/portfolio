@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh the portfolio "What I'm working on" data and push it to beta
+Description=Refresh the portfolio "What I'm working on" data through beta and main
 Wants=network-online.target
 After=network-online.target
 
@@ -7,5 +7,7 @@ After=network-online.target
 Type=oneshot
 UMask=0077
 NoNewPrivileges=yes
-TimeoutStartSec=10min
-ExecStart=/bin/bash %h/.local/libexec/portfolio-working-on-nightly.sh
+# Allow both PRs to wait through runner contention, plus setup and cleanup.
+TimeoutStartSec=185min
+LoadCredentialEncrypted=portfolio-token:%h/.config/portfolio-working-on/portfolio-token.cred
+ExecStart=/bin/bash %h/.local/libexec/portfolio-working-on/current/working_on_nightly.sh

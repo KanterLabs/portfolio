@@ -22,3 +22,11 @@ database_id = "66df7b77-2510-4477-bd9f-98131ab97661"
 APP_ENV = "production"
 ALLOWED_ORIGIN = "https://shanekanterman.dev"
 OPENAI_MODEL = "gpt-5.6-luna"
+
+[[env.production.ratelimits]]
+name = "CHAT_RATE"
+namespace_id = "17362026"
+simple = { limit = 6, period = 60 }
+
+[env.production.triggers]
+crons = ["17 * * * *"]

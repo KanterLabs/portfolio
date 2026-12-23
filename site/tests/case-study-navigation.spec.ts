@@ -1,5 +1,26 @@
 import { test, expect } from '@playwright/test';
 
+test('mobile native TOC leaves its destination below the wrapped sticky header', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/projects/multi-node-portfolio/');
+  await page.evaluate(() => document.fonts.ready);
+  const toc = page.locator('[data-toc-details]');
+  await toc.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(toc).toHaveAttribute('open', '');
+  await page.keyboard.press('Tab');
+  await expect(toc.getByRole('link', { name: 'Overview', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(toc).not.toHaveAttribute('open', '');
+  await expect(page).toHaveURL(/#overview$/);
+  await expect.poll(() => page.evaluate(() => {
+    const heading = document.getElementById('overview')!.getBoundingClientRect();
+    const header = document.querySelector('[data-site-header] .header-inner')!.getBoundingClientRect();
+    return heading.top - header.bottom;
+  })).toBeGreaterThanOrEqual(12);
+});
+
 for (const viewport of [{ width: 1440, height: 700 }, { width: 1024, height: 600 }]) {
   test(`case-study TOC follows scroll jumps at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
