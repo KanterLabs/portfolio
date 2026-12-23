@@ -18,7 +18,7 @@ const STREAM_HEADERS = {
   Connection: 'keep-alive',
 };
 
-export const UPSTREAM_TIMEOUT_MS = 30_000;
+const UPSTREAM_TIMEOUT_MS = 30_000;
 
 function jsonResponse(body: unknown, status = 200, origin?: string): Response {
   const headers = new Headers(JSON_HEADERS);
@@ -206,7 +206,7 @@ async function chatResponse(
   );
 }
 
-export async function handleRequest(
+async function handleRequest(
   request: Request,
   env: Env,
   ctx: ExecutionContext,
