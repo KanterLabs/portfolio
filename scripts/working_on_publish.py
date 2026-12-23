@@ -6,10 +6,10 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -34,15 +34,9 @@ def parse_remote(url: str) -> Remote:
     return Remote(match["host"], match["owner"], match["repo"])
 
 
-def credential_token(host: str) -> str:
-    output = subprocess.run(
-        ["git", "credential", "fill"], input=f"protocol=https\nhost={host}\n\n",
-        capture_output=True, text=True, check=True,
-    ).stdout
-    fields = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
-    if not fields.get("password"):
-        raise RuntimeError(f"git has no credential for {host}")
-    return fields["password"]
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
 
 
 Api = Callable[[str, str, "dict[str, Any] | None"], Any]
@@ -51,12 +45,14 @@ Api = Callable[[str, str, "dict[str, Any] | None"], Any]
 def gitea_api(remote: Remote, token: str) -> Api:
     base = f"https://{remote.host}/api/v1/repos/{remote.owner}/{remote.repo}"
 
+    opener = urllib.request.build_opener(NoRedirects())
+
     def call(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         request = urllib.request.Request(
             base + path, method=method, data=json.dumps(body).encode() if body is not None else None,
             headers={"Authorization": f"token {token}", "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with opener.open(request, timeout=30) as response:
             raw = response.read()
         return json.loads(raw) if raw else None
 
@@ -128,9 +124,9 @@ def wait_and_merge(
     checkout: Checkout, remote: Remote, api: Api, number: int, branch: str,
     target: str, base: str, head: str, data: bytes, timeout: float,
 ) -> None:
-    protection = api("GET", f"/branch_protections/{target}", None)
+    protection = api("GET", f"/branches/{target}", None)
     required = protection["status_check_contexts"]
-    if not protection["enable_status_check"] or not required:
+    if not protection["protected"] or not protection["enable_status_check"] or not required:
         raise RuntimeError(f"Required checks are missing for {target}")
     repository = f"{remote.owner}/{remote.repo}".casefold()
     pull_path = f"/pulls/{number}"
@@ -207,24 +203,35 @@ def publish(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--remote-url", required=True)
+    parser.add_argument("--snapshot", type=Path, required=True)
+    parser.add_argument("--check", action="store_true", help="Verify the installation without pushing or merging")
     parser.add_argument("--today", type=dt.date.fromisoformat, default=dt.date.today())
     args = parser.parse_args(argv)
 
     remote = parse_remote(args.remote_url)
+    if remote != Remote("gitea.home.shanekanterman.dev", "KanterLabs", "portfolio"):
+        raise RuntimeError("Unexpected publisher repository")
     root = Path.cwd()
     checkout = Checkout(root)
     for options in ((), ("--push",)):
         if parse_remote(checkout.git("remote", "get-url", *options, "origin")) != remote:
             raise RuntimeError("The refresh checkout's origin differs from the configured remote")
-    with tempfile.TemporaryDirectory(prefix="portfolio-activity-") as scratch:
-        path = Path(scratch) / "working-on.json"
-        subprocess.run([
-            sys.executable, "scripts/working_on.py", "--output", str(path), "--today", str(args.today),
-        ], check=True)
-        data = path.read_bytes()
-
+    data = args.snapshot.read_bytes()
+    if json.loads(data)["refreshedOn"] != str(args.today):
+        raise RuntimeError("Unexpected activity snapshot date")
+    token = (Path(os.environ["CREDENTIALS_DIRECTORY"]) / "portfolio-token").read_text().strip()
+    api = gitea_api(remote, token)
     try:
-        publish(root, remote, gitea_api(remote, credential_token(remote.host)), args.today, data)
+        if args.check:
+            for target in ("beta", "main"):
+                info = api("GET", f"/branches/{target}", None)
+                if (not info["protected"] or not info["enable_status_check"] or not info["status_check_contexts"]
+                        or not info["user_can_merge"] or info["user_can_push"]):
+                    raise RuntimeError(f"Unexpected permissions or protection for {target}")
+                checkout.snapshot(checkout.tip(target))
+            print("working-on: verified snapshot, Git, API and protected targets without publishing")
+            return 0
+        publish(root, remote, api, args.today, data)
     except (RuntimeError, urllib.error.URLError, subprocess.CalledProcessError) as error:
         print(f"working-on: {error}", file=sys.stderr)
         return 1
