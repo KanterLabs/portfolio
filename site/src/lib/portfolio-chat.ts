@@ -149,6 +149,24 @@ if (root) {
       if (!busy) input.maxLength = maxMessageLength;
     };
 
+    // The site and Worker deploy and roll back independently.
+    let checkedRetention = false;
+    const checkRetention = async () => {
+      const notice = root.querySelector<HTMLElement>('.portfolio-chat-privacy');
+      if (checkedRetention || !notice) return;
+      checkedRetention = true;
+      try {
+        const response = await fetch('/api/chat/health', { cache: 'no-store' });
+        if (!response.ok) return;
+        const policy = await response.json();
+        if (policy.historyConfigured && policy.retentionDays === 30) {
+          notice.textContent = 'Chats are stored for 30 days to improve this assistant. Please don’t include sensitive information.';
+        }
+      } catch {
+        // Keep the original storage notice if the policy cannot be confirmed.
+      }
+    };
+
     const setPanelOpen = (open: boolean) => {
       if (panelFocusFrame !== undefined) {
         window.cancelAnimationFrame(panelFocusFrame);
@@ -160,6 +178,7 @@ if (root) {
       }
 
       if (open) {
+        void checkRetention();
         if (status.textContent === 'Chat closed.') setStatus('Ready when you are.');
         root.classList.remove('portfolio-chat-closing');
         panel.hidden = false;

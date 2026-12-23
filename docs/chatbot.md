@@ -40,19 +40,36 @@ After setting the secret, open `/api/chat/health` on the production hostname
 and confirm that `configured` is `true`. Then open the **Ask about Shane**
 widget and ask a question such as "Tell me about Helm."
 
-## D1 chat history
+## Admission and chat history
 
-The Worker stores each accepted request in the `CHAT_HISTORY` D1 binding. A
-record contains the visitor UUID, environment, page path, user message, the
-bounded request history supplied to the model, assistant response, public
-source links, model and knowledge versions, outcome, timestamps, and duration.
-It does not store IP addresses, user agents, credentials, hidden reasoning, or
-raw upstream errors. The widget tells visitors that chat content is stored and
-asks them not to submit sensitive information.
+The production Worker requires Cloudflare's client IP header, a rate-limit
+binding and the existing D1 database. It reads at most 16 KiB into its
+request buffer. The edge allows six attempts per client per minute at each
+Cloudflare location. The application does not log the IP. The client-provided
+visitor ID is used only as the model safety identifier.
 
-History writes are best effort. A missing binding or temporary D1 failure does
-not break chat delivery. The health endpoint reports `historyConfigured` so a
-deployed environment can be checked without exposing database details.
+A single conditional insert at the D1 primary reserves one of 12 slots per
+rolling minute and 200 per rolling 24 hours across all clients. This happens
+before the model call. Accepted requests count even when the model fails or
+the client disconnects. A full window returns HTTP 429 without inserting a
+row. Unavailable admission controls return HTTP 503. The request ceiling
+bounds model calls. It is not a dollar-denominated spending limit.
+
+Each accepted exchange can store its question, response, page path, public
+sources, environment, model, knowledge version, outcome and timing. New rows
+leave the existing visitor ID blank and the request history empty. Finalizing
+the response remains best effort. The widget checks the deployed Worker's
+retention policy when opened so independent rollouts keep the notice accurate.
+
+An hourly trigger at minute 17 records its first run once, then expires
+records older than 30 days. Existing transcripts receive 30 full days from
+that first run before any deletion. Retries and later deployments do not reset
+the grace period. Before rollout, verify the production binding, recovery
+bookmark, database integrity and previous Worker version. Migration 0002 adds
+an index and a singleton policy table, leaving old records and columns intact.
+After deployment check the rate binding, trigger, first activation timestamp
+and aggregate counts. A Worker rollback keeps the D1 changes and pauses cleanup
+if the earlier version has no scheduler.
 
 The one-time resource setup is:
 
@@ -70,12 +87,11 @@ npm run d1:migrate:production
 ```
 
 The production-provider release procedure applies pending migrations before
-deploying the Worker. D1 records are retained until explicitly deleted. To
-inspect recent production exchanges without printing credentials:
+deploying the Worker. To check history without printing message content:
 
 ```sh
 npx wrangler d1 execute CHAT_HISTORY --remote --env production --command \
-  "SELECT started_at, page_path, status, duration_ms FROM chat_exchanges ORDER BY started_at DESC LIMIT 25"
+  "SELECT COUNT(*) AS exchanges, MIN(started_at) AS oldest, MAX(started_at) AS newest FROM chat_exchanges"
 ```
 
 ## Knowledge boundary
