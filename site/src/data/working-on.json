@@ -1,21 +1,13 @@
 {
-  "refreshedOn": "2026-12-14",
-  "stripStart": "2026-11-14",
+  "refreshedOn": "2026-12-22",
+  "stripStart": "2026-11-22",
   "stripDays": 31,
-  "shippedSince": "2026-12-08",
+  "shippedSince": "2026-12-16",
   "projects": [
     {
       "name": "Data Center Tycoon",
       "kind": "Game",
       "activity": {
-        "2026-11-14": 4,
-        "2026-11-15": 4,
-        "2026-11-16": 4,
-        "2026-11-17": 4,
-        "2026-11-18": 4,
-        "2026-11-19": 4,
-        "2026-11-20": 3,
-        "2026-11-21": 4,
         "2026-11-22": 4,
         "2026-11-23": 4,
         "2026-11-24": 3,
@@ -38,39 +30,87 @@
         "2026-12-11": 4,
         "2026-12-12": 4,
         "2026-12-13": 4,
-        "2026-12-14": 4
+        "2026-12-14": 4,
+        "2026-12-15": 3,
+        "2026-12-16": 4,
+        "2026-12-17": 3,
+        "2026-12-18": 3,
+        "2026-12-19": 3,
+        "2026-12-20": 3,
+        "2026-12-21": 3,
+        "2026-12-22": 3
       },
-      "lastWorked": "2026-12-14",
+      "lastWorked": "2026-12-22",
       "shipped": [
         {
           "kind": "feat",
-          "title": "Add five playable companies and refresh the dock and notifications",
-          "date": "2026-12-14"
+          "title": "Review lost sales and rebalance daily ad reach",
+          "date": "2026-12-22"
         },
         {
           "kind": "feat",
-          "title": "Sell live model plans on GPU clusters and separate premium rentals",
-          "date": "2026-12-14"
+          "title": "Show hosting, live equipment and facility work in Ivory",
+          "date": "2026-12-22"
         },
         {
           "kind": "feat",
-          "title": "Add a release agenda, product details and launch reminders",
-          "date": "2026-12-14"
+          "title": "Use Ivory throughout the game",
+          "date": "2026-12-21"
         }
       ],
       "href": "/datacentertycoon"
     },
     {
+      "name": "ActionRunners",
+      "kind": "CI platform",
+      "activity": {
+        "2026-11-23": 2,
+        "2026-11-24": 2,
+        "2026-11-25": 2,
+        "2026-11-26": 3,
+        "2026-11-27": 1,
+        "2026-11-29": 4,
+        "2026-11-30": 3,
+        "2026-12-01": 1,
+        "2026-12-03": 1,
+        "2026-12-04": 3,
+        "2026-12-07": 1,
+        "2026-12-08": 3,
+        "2026-12-09": 4,
+        "2026-12-13": 3,
+        "2026-12-14": 1,
+        "2026-12-15": 1,
+        "2026-12-16": 2,
+        "2026-12-18": 2,
+        "2026-12-19": 1,
+        "2026-12-20": 2,
+        "2026-12-21": 1,
+        "2026-12-22": 2
+      },
+      "lastWorked": "2026-12-22",
+      "shipped": [
+        {
+          "kind": "feat",
+          "title": "Visualize RAM availability, job attempts and sampled VM memory",
+          "date": "2026-12-22"
+        },
+        {
+          "kind": "feat",
+          "title": "Show quiet builds, distinguish unfinished jobs and open VM details on mobile",
+          "date": "2026-12-22"
+        },
+        {
+          "kind": "feat",
+          "title": "Make Actions Dashboard installable with mobile navigation and offline recovery",
+          "date": "2026-12-20"
+        }
+      ],
+      "href": "/projects/actionrunners"
+    },
+    {
       "name": "Homelab",
       "kind": "Infrastructure",
       "activity": {
-        "2026-11-15": 4,
-        "2026-11-16": 4,
-        "2026-11-17": 2,
-        "2026-11-18": 2,
-        "2026-11-19": 1,
-        "2026-11-20": 1,
-        "2026-11-21": 2,
         "2026-11-22": 1,
         "2026-11-23": 3,
         "2026-11-24": 1,
@@ -92,80 +132,37 @@
         "2026-12-11": 3,
         "2026-12-12": 2,
         "2026-12-13": 2,
-        "2026-12-14": 2
+        "2026-12-14": 2,
+        "2026-12-15": 2,
+        "2026-12-16": 2,
+        "2026-12-18": 2,
+        "2026-12-21": 3,
+        "2026-12-22": 4
       },
-      "lastWorked": "2026-12-14",
+      "lastWorked": "2026-12-22",
       "shipped": [
         {
           "kind": "ops",
-          "title": "Publish Gitea PR titles with recent ActionRunners runs",
-          "date": "2026-12-13"
+          "title": "Verify KanterLabs cookbook sign-in and restrict its public mirror to showcase (INFRA-548)",
+          "date": "2026-12-22"
         },
         {
           "kind": "ops",
-          "title": "Start the gaming PC build receiver without a console window",
-          "date": "2026-12-12"
+          "title": "Confirm automatic Wiki publication following the operator recovery",
+          "date": "2026-12-22"
         },
         {
-          "kind": "feat",
-          "title": "Produce DCT Linux and Windows artifacts on gaming",
-          "date": "2026-12-11"
+          "kind": "ops",
+          "title": "Recover Inventory naming when both provider certificates expire",
+          "date": "2026-12-22"
         }
       ],
       "href": "/projects/kanterlabs-homelab"
     },
     {
-      "name": "ActionRunners",
-      "kind": "CI platform",
-      "activity": {
-        "2026-11-15": 3,
-        "2026-11-16": 3,
-        "2026-11-19": 2,
-        "2026-11-23": 2,
-        "2026-11-24": 2,
-        "2026-11-25": 2,
-        "2026-11-26": 3,
-        "2026-11-27": 1,
-        "2026-11-29": 4,
-        "2026-11-30": 3,
-        "2026-12-01": 1,
-        "2026-12-03": 1,
-        "2026-12-04": 3,
-        "2026-12-07": 1,
-        "2026-12-08": 3,
-        "2026-12-09": 4,
-        "2026-12-13": 3,
-        "2026-12-14": 1
-      },
-      "lastWorked": "2026-12-14",
-      "shipped": [
-        {
-          "kind": "feat",
-          "title": "Show and search Gitea PR titles alongside run badges",
-          "date": "2026-12-13"
-        },
-        {
-          "kind": "feat",
-          "title": "Show and filter Gitea Actions runs by pull request",
-          "date": "2026-12-13"
-        },
-        {
-          "kind": "feat",
-          "title": "Count queue waits for quickly reclaimed runners",
-          "date": "2026-12-09"
-        }
-      ],
-      "href": "/projects/actionrunners"
-    },
-    {
       "name": "Helm",
       "kind": "Lead project",
       "activity": {
-        "2026-11-14": 4,
-        "2026-11-15": 1,
-        "2026-11-16": 2,
-        "2026-11-18": 2,
-        "2026-11-19": 2,
         "2026-11-23": 3,
         "2026-11-24": 1,
         "2026-11-25": 2,
@@ -174,24 +171,27 @@
         "2026-11-30": 2,
         "2026-12-08": 4,
         "2026-12-09": 3,
-        "2026-12-11": 3
+        "2026-12-11": 3,
+        "2026-12-16": 2,
+        "2026-12-18": 3,
+        "2026-12-19": 2
       },
-      "lastWorked": "2026-12-11",
+      "lastWorked": "2026-12-19",
       "shipped": [
         {
           "kind": "feat",
-          "title": "Verify role changes during an auth status outage on the live workspace",
-          "date": "2026-12-11"
+          "title": "Verify committed project revocation before checking member access",
+          "date": "2026-12-19"
         },
         {
           "kind": "feat",
-          "title": "Build Helm\u2019s review, intake and progress workspace with live scoped updates",
-          "date": "2026-12-11"
+          "title": "Count request-scoped database calls and exercise Focus after session release",
+          "date": "2026-12-18"
         },
         {
           "kind": "feat",
-          "title": "Read release status from Gitea",
-          "date": "2026-12-09"
+          "title": "Implement guarded work handoffs, atomic mutations, capacity recovery and opt-in alerts",
+          "date": "2026-12-18"
         }
       ],
       "href": "/projects/helm"
@@ -200,10 +200,6 @@
       "name": "Lab dashboard",
       "kind": "Monitoring",
       "activity": {
-        "2026-11-14": 2,
-        "2026-11-15": 3,
-        "2026-11-16": 2,
-        "2026-11-21": 2,
         "2026-11-22": 2,
         "2026-11-23": 2,
         "2026-11-26": 2,
