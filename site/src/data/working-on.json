@@ -1,14 +1,13 @@
 {
-  "refreshedOn": "2026-12-22",
-  "stripStart": "2026-11-22",
+  "refreshedOn": "2026-12-23",
+  "stripStart": "2026-11-23",
   "stripDays": 31,
-  "shippedSince": "2026-12-16",
+  "shippedSince": "2026-12-17",
   "projects": [
     {
       "name": "Data Center Tycoon",
       "kind": "Game",
       "activity": {
-        "2026-11-22": 4,
         "2026-11-23": 4,
         "2026-11-24": 3,
         "2026-11-25": 4,
@@ -38,24 +37,25 @@
         "2026-12-19": 3,
         "2026-12-20": 3,
         "2026-12-21": 3,
-        "2026-12-22": 3
+        "2026-12-22": 3,
+        "2026-12-23": 3
       },
-      "lastWorked": "2026-12-22",
+      "lastWorked": "2026-12-23",
       "shipped": [
+        {
+          "kind": "perf",
+          "title": "Avoid repeated forecasts and hidden world rendering",
+          "date": "2026-12-23"
+        },
+        {
+          "kind": "perf",
+          "title": "Keep clang-tidy parallel on example saves and report shard progress",
+          "date": "2026-12-23"
+        },
         {
           "kind": "feat",
           "title": "Review lost sales and rebalance daily ad reach",
           "date": "2026-12-22"
-        },
-        {
-          "kind": "feat",
-          "title": "Show hosting, live equipment and facility work in Ivory",
-          "date": "2026-12-22"
-        },
-        {
-          "kind": "feat",
-          "title": "Use Ivory throughout the game",
-          "date": "2026-12-21"
         }
       ],
       "href": "/datacentertycoon"
@@ -85,9 +85,10 @@
         "2026-12-19": 1,
         "2026-12-20": 2,
         "2026-12-21": 1,
-        "2026-12-22": 2
+        "2026-12-22": 2,
+        "2026-12-23": 2
       },
-      "lastWorked": "2026-12-22",
+      "lastWorked": "2026-12-23",
       "shipped": [
         {
           "kind": "feat",
@@ -111,7 +112,6 @@
       "name": "Homelab",
       "kind": "Infrastructure",
       "activity": {
-        "2026-11-22": 1,
         "2026-11-23": 3,
         "2026-11-24": 1,
         "2026-11-25": 3,
@@ -137,24 +137,25 @@
         "2026-12-16": 2,
         "2026-12-18": 2,
         "2026-12-21": 3,
-        "2026-12-22": 4
+        "2026-12-22": 4,
+        "2026-12-23": 3
       },
-      "lastWorked": "2026-12-22",
+      "lastWorked": "2026-12-23",
       "shipped": [
         {
           "kind": "ops",
-          "title": "Verify KanterLabs cookbook sign-in and restrict its public mirror to showcase (INFRA-548)",
-          "date": "2026-12-22"
+          "title": "Serve live gaming PC status on tailnet HTTPS (INFRA-554)",
+          "date": "2026-12-23"
         },
         {
           "kind": "ops",
-          "title": "Confirm automatic Wiki publication following the operator recovery",
-          "date": "2026-12-22"
+          "title": "Isolate Helm storage and guard releases with off-site recovery, fenced rehearsals and independent alerts",
+          "date": "2026-12-23"
         },
         {
           "kind": "ops",
-          "title": "Recover Inventory naming when both provider certificates expire",
-          "date": "2026-12-22"
+          "title": "Route the current owner phone to Lab sign-in for Cookbook draft links (INFRA-549)",
+          "date": "2026-12-23"
         }
       ],
       "href": "/projects/kanterlabs-homelab"
@@ -174,24 +175,25 @@
         "2026-12-11": 3,
         "2026-12-16": 2,
         "2026-12-18": 3,
-        "2026-12-19": 2
+        "2026-12-19": 2,
+        "2026-12-23": 4
       },
-      "lastWorked": "2026-12-19",
+      "lastWorked": "2026-12-23",
       "shipped": [
         {
           "kind": "feat",
-          "title": "Verify committed project revocation before checking member access",
-          "date": "2026-12-19"
+          "title": "Clear resolved task detail outages on refresh without discarding edit errors",
+          "date": "2026-12-23"
         },
         {
           "kind": "feat",
-          "title": "Count request-scoped database calls and exercise Focus after session release",
-          "date": "2026-12-18"
+          "title": "Synchronize the browser suite overlap proof across slow worker launches",
+          "date": "2026-12-23"
         },
         {
           "kind": "feat",
-          "title": "Implement guarded work handoffs, atomic mutations, capacity recovery and opt-in alerts",
-          "date": "2026-12-18"
+          "title": "Advance one simulated refresh at a time and verify palette focus after search settles",
+          "date": "2026-12-23"
         }
       ],
       "href": "/projects/helm"
@@ -200,7 +202,6 @@
       "name": "Lab dashboard",
       "kind": "Monitoring",
       "activity": {
-        "2026-11-22": 2,
         "2026-11-23": 2,
         "2026-11-26": 2,
         "2026-11-30": 2,
