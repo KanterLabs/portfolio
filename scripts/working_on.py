@@ -175,8 +175,9 @@ def t3_days(db_path: Path, project_titles: list[str], since_utc: str) -> dict[st
 def build(config: dict, today: dt.date, t3_db: Path, author_email: str) -> dict:
     strip_start = today - dt.timedelta(days=STRIP_DAYS - 1)
     shipped_since = (today - dt.timedelta(days=SHIPPED_DAYS - 1)).isoformat()
-    since_utc = dt.datetime.combine(strip_start, dt.time(), dt.datetime.now().astimezone().tzinfo)
-    t3 = t3_days(t3_db, [p["t3Project"] for p in config["projects"]], since_utc.astimezone(dt.timezone.utc).isoformat())
+    # Convert local midnight using the offset on that date, even across a DST change.
+    since_utc = dt.datetime.combine(strip_start, dt.time()).astimezone(dt.timezone.utc)
+    t3 = t3_days(t3_db, [p["t3Project"] for p in config["projects"]], since_utc.isoformat())
 
     projects = []
     for project in config["projects"]:

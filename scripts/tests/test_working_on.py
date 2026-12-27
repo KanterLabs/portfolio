@@ -2,17 +2,26 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import working_on as wo  # noqa: E402
+
+
+def utc_stamp(local: str) -> str:
+    """Store a fixture's local wall time in the UTC format used by T3."""
+    utc = dt.datetime.fromisoformat(local).astimezone(dt.timezone.utc)
+    return utc.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class ClassifyTest(unittest.TestCase):
@@ -98,7 +107,7 @@ class BuildTest(unittest.TestCase):
             env = {"GIT_AUTHOR_NAME": "Me", "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": "Me",
                    "GIT_COMMITTER_EMAIL": email, "PATH": "/usr/bin:/bin"}
             if date:
-                env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = date
+                env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = utc_stamp(date)
             subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True, env=env)
 
         git("init", "-q", "-b", "main")
@@ -117,12 +126,13 @@ class BuildTest(unittest.TestCase):
                 CREATE TABLE orchestration_v2_projection_messages (thread_id TEXT, role TEXT, created_at TEXT);
                 INSERT INTO projection_projects VALUES ('p1', 'game'), ('p2', 'secret-project');
                 INSERT INTO orchestration_v2_projection_threads VALUES ('t1', 'p1'), ('t2', 'p2');
-                INSERT INTO orchestration_v2_projection_messages VALUES
-                  ('t1', 'user', '2026-11-20T15:00:00.000Z'),
-                  ('t1', 'assistant', '2026-11-21T15:00:00.000Z'),
-                  ('t1', 'user', '2026-09-01T15:00:00.000Z'),
-                  ('t2', 'user', '2026-11-22T15:00:00.000Z');
             """)
+            conn.executemany("INSERT INTO orchestration_v2_projection_messages VALUES (?, ?, ?)", [
+                ("t1", "user", utc_stamp("2026-11-20T15:00:00")),
+                ("t1", "assistant", utc_stamp("2026-11-21T15:00:00")),
+                ("t1", "user", utc_stamp("2026-09-01T15:00:00")),
+                ("t2", "user", utc_stamp("2026-11-22T15:00:00")),
+            ])
         self.config = {"projects": [
             {"name": "Game", "kind": "Game", "href": "/game", "t3Project": "game", "repo": str(self.repo)},
             {"name": "Idle", "kind": "Tool", "t3Project": "idle", "repo": str(self.tmp / "missing")},
@@ -142,6 +152,45 @@ class BuildTest(unittest.TestCase):
         for leaked in ("secret-project", "EWR1", "checkpoint", str(self.repo)):
             self.assertNotIn(leaked, published)
 
+    def test_strip_includes_first_local_midnight_through_last_local_second(self):
+        self.config["projects"][0]["repo"] = str(self.tmp / "missing")
+        # Exercise calendar boundaries in the caller's local timezone.
+        for start in (dt.date(2026, 2, 26), dt.date(2026, 10, 26)):
+            with self.subTest(start=start):
+                today = start + dt.timedelta(days=30)
+                day = dt.timedelta(days=1)
+                times = [f"{start - day}T23:59:59", f"{start}T00:00:00",
+                         f"{today}T23:59:59", f"{today + day}T00:00:00"]
+                with sqlite3.connect(self.db) as conn:
+                    conn.execute("DELETE FROM orchestration_v2_projection_messages")
+                    conn.executemany(
+                        "INSERT INTO orchestration_v2_projection_messages VALUES ('t1', 'user', ?)",
+                        [(utc_stamp(stamp),) for stamp in times],
+                    )
+                data = wo.build(self.config, today, self.db, self.email)
+                self.assertEqual(data["projects"][0]["activity"], {str(start): 1, str(today): 1})
+
+    def test_fall_back_preserves_the_first_hour_of_the_strip(self):
+        class NovemberClock(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                local = cls(2026, 11, 25, 12)
+                return local.astimezone(tz) if tz else local
+
+        # Eastern midnight on Oct 26 was 04:00 UTC. By Nov 25 it was 05:00.
+        with sqlite3.connect(self.db) as conn:
+            conn.execute("DELETE FROM orchestration_v2_projection_messages")
+            conn.execute("INSERT INTO orchestration_v2_projection_messages VALUES "
+                         "('t1', 'user', '2026-10-26T04:00:00.000Z')")
+        self.config["projects"][0]["repo"] = str(self.tmp / "missing")
+        try:
+            with mock.patch.dict(os.environ, TZ="EST5EDT,M3.2.0,M11.1.0"), \
+                    mock.patch.object(dt, "datetime", NovemberClock):
+                time.tzset()
+                data = wo.build(self.config, dt.date(2026, 11, 25), self.db, self.email)
+        finally:
+            time.tzset()
+        self.assertEqual([p["activity"] for p in data["projects"]], [{"2026-10-26": 1}])
 
     def test_projects_most_active_this_week_lead(self):
         busy = self.tmp / "busy"
@@ -150,7 +199,8 @@ class BuildTest(unittest.TestCase):
                "GIT_COMMITTER_EMAIL": self.email, "PATH": "/usr/bin:/bin"}
         subprocess.run(["git", "-C", str(busy), "init", "-q", "-b", "main"], check=True, env=env)
         for day in ("2026-11-21", "2026-11-22", "2026-11-23"):
-            stamp = {"GIT_AUTHOR_DATE": f"{day}T12:00:00", "GIT_COMMITTER_DATE": f"{day}T12:00:00"}
+            date = utc_stamp(f"{day}T12:00:00")
+            stamp = {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
             subprocess.run(["git", "-C", str(busy), "commit", "-q", "--allow-empty", "-m", "feat: add a thing"],
                            check=True, env={**env, **stamp})
         self.config["projects"].append({"name": "Busy", "kind": "Tool", "t3Project": "busy", "repo": str(busy)})
