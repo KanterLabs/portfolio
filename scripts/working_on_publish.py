@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import http.client
 import json
 import os
 import re
@@ -76,73 +77,141 @@ class Checkout:
         return self.git("rev-parse", "FETCH_HEAD")
 
     def snapshot(self, revision: str) -> bytes:
+        if not self.git("ls-tree", revision, "--", DATA).startswith("100644 blob "):
+            raise RuntimeError(f"Expected {DATA} to be a regular file")
         return subprocess.check_output(["git", "show", f"{revision}:{DATA}"], cwd=self.root)
 
-    def verify_diff(self, base: str, head: str) -> None:
-        if self.git("diff", "--name-status", "--no-renames", base, head) != f"M\t{DATA}":
-            raise RuntimeError("Expected only a modification to the activity data file")
+    def verify_diff(self, base: str, head: str, data: bytes) -> None:
+        if (self.git("diff", "--name-status", "--no-renames", base, head) != f"M\t{DATA}"
+                or self.snapshot(head) != data):
+            raise RuntimeError("Expected only the exact activity snapshot")
 
-    def prepare(self, base: str, branch: str, title: str, data: bytes) -> str:
+    def verify_merge(self, tip: str, head: str, data: bytes) -> None:
+        if (self.git("merge-base", head, tip) != head or self.snapshot(head) != data
+                or self.snapshot(tip) != data):
+            raise RuntimeError("Cannot confirm the merged activity snapshot")
+
+    def verify_tips(self, target: str, base: str, branch: str, head: str, data: bytes) -> None:
+        expected = {f"refs/heads/{target}": base, f"refs/heads/{branch}": head}
+        if target == "main":
+            beta = self.tip("beta")
+            if self.snapshot(beta) != data:
+                raise RuntimeError("Beta activity changed during promotion")
+            expected["refs/heads/beta"] = beta
+        tips = self.git("ls-remote", "--refs", "origin", *expected)
+        if {ref: sha for sha, ref in map(str.split, tips.splitlines())} != expected:
+            raise RuntimeError(f"Head or base moved for {branch}")
+
+    def prepare(self, target: str, base: str, branch: str, title: str, data: bytes, expected: str) -> str:
         ref = f"refs/heads/{branch}"
         remote_head = self.git("ls-remote", "--refs", "origin", ref)
         previous = remote_head.split()[0] if remote_head else ""
+        if previous != expected:
+            raise RuntimeError(f"Unexpected or missing PR head on {branch}")
         if previous:
             if self.tip(branch) != previous:
                 raise RuntimeError(f"Branch {branch} moved while fetching")
-            parent = self.git("rev-parse", f"{previous}^")
-            if self.git("show", "-s", "--format=%s%n%P", previous) != f"{title}\n{parent}":
+            if self.git("show", "-s", "--format=%P%n%B", previous) != f"{base}\n{title}":
                 raise RuntimeError(f"Unexpected commit on {branch}")
-            self.verify_diff(parent, previous)
-            if parent == base and self.snapshot(previous) == data:
-                return previous
+            self.verify_diff(base, previous, data)
+            return previous
 
-        if not self.git("ls-tree", base, "--", DATA).startswith("100644 blob "):
-            raise RuntimeError(f"Expected {DATA} to be a regular file")
         self.git("checkout", "--quiet", "--force", "--detach", base)
         (self.root / DATA).write_bytes(data)
         self.git("add", "--", DATA)
         self.git("commit", "--quiet", "-m", title, "--", DATA)
         head = self.git("rev-parse", "HEAD")
-        self.verify_diff(base, head)
-        self.git("push", "--quiet", f"--force-with-lease={ref}:{previous}", "origin", f"{head}:{ref}")
+        self.verify_diff(base, head, data)
+        if self.tip(target) != base:
+            raise RuntimeError(f"{target} moved before publication")
+        # An empty lease permits creation only. Never update a branch under review.
+        self.git("push", "--quiet", f"--force-with-lease={ref}:", "origin", f"{head}:{ref}")
         return head
 
 
-def open_pull(api: Api, branch: str, target: str, title: str) -> int:
+def matches_branch(pull: dict, branch: str) -> bool:
+    head = pull["head"]
+    # Some deleted heads retain the original name only in their label.
+    return head["ref"] == branch or (
+        head["ref"] == f"refs/pull/{pull['number']}/head"
+        and (head.get("label") or "").split(":")[-1] == branch
+    )
+
+
+def find_pull(api: Api, branch: str, target: str) -> dict | None:
+    """A missing branch may still have a closed PR. Never recreate one."""
+    found = None
     for page in range(1, 101):
-        pulls = api("GET", f"/pulls?state=open&base_branch={target}&limit=50&page={page}", None)
+        pulls = api("GET", f"/pulls?state=all&limit=50&page={page}", None)
+        if pulls == []:
+            return found
         for pull in pulls:
-            if pull["head"]["ref"] == branch and pull["base"]["ref"] == target:
-                return pull["number"]
-        if len(pulls) < 50:
-            body = f"Nightly update of `{DATA}`. The publisher merges this PR after required checks pass."
-            return api("POST", "/pulls", {"head": branch, "base": target, "title": title, "body": body})["number"]
-    raise RuntimeError(f"Unable to search all open PRs targeting {target}")
+            if not matches_branch(pull, branch):
+                continue
+            if (pull["base"]["ref"] != target or pull["state"] != "open"
+                    or (found and (pull["number"], pull["head"]["sha"]) != (found["number"], found["head"]["sha"]))
+                    or pull["merged"] is not False or not pull["head"]["sha"]):
+                raise RuntimeError(f"Closed or unexpected PR history on {branch}")
+            found = pull
+    raise RuntimeError(f"Incomplete PR history for {branch}")
+
+
+def post_once(api: Api, path: str, body: dict) -> Any:
+    """A lost reply can mean success. Reconcile by reading, never by replaying."""
+    try:
+        return api("POST", path, body)
+    except urllib.error.HTTPError as error:
+        if error.code < 500 and error.code != 408:
+            raise
+        error.close()
+    except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException,
+            json.JSONDecodeError, UnicodeDecodeError):
+        pass
+    return None
+
+
+def read_pull(api: Api, remote: Remote, number: int, target: str, branch: str, head: str) -> dict:
+    repository = f"{remote.owner}/{remote.repo}".casefold()
+    pull = api("GET", f"/pulls/{number}", None)
+    if (pull["number"] != number or pull["head"]["sha"] != head or not matches_branch(pull, branch)
+            or pull["head"]["repo"]["full_name"].casefold() != repository
+            or pull["base"]["repo"]["full_name"].casefold() != repository
+            or pull["base"]["ref"] != target):
+        raise RuntimeError(f"Unexpected head or target for PR #{number}")
+    return pull
 
 
 def wait_and_merge(
     checkout: Checkout, remote: Remote, api: Api, number: int, branch: str,
-    target: str, base: str, head: str, data: bytes, timeout: float,
+    target: str, base: str, head: str, data: bytes, timeout: float, receipt: Path,
 ) -> None:
     protection = api("GET", f"/branches/{target}", None)
     required = protection["status_check_contexts"]
     if not protection["protected"] or not protection["enable_status_check"] or not required:
         raise RuntimeError(f"Required checks are missing for {target}")
-    repository = f"{remote.owner}/{remote.repo}".casefold()
     pull_path = f"/pulls/{number}"
     deadline = time.monotonic() + timeout
 
-    while True:
-        pull = api("GET", pull_path, None)
-        if (pull["head"]["sha"] != head or pull["head"]["ref"] != branch
-                or pull["head"]["repo"]["full_name"].casefold() != repository
-                or pull["base"]["ref"] != target):
-            raise RuntimeError(f"Unexpected head or target for PR #{number}")
-        if pull["merged"]:
-            return
-        if pull["state"] != "open" or pull["base"]["sha"] != base:
-            raise RuntimeError(f"PR #{number} closed or {target} moved. Retry from its new tip.")
+    def merged(submitted: bool = False) -> bool:
+        pull = read_pull(api, remote, number, target, branch, head)
+        if pull["merged"] is True and pull["state"] == "closed":
+            return True
+        if pull["merged"] is not False or pull["state"] != "open":
+            raise RuntimeError(f"PR #{number} closed")
+        if pull["base"]["sha"] != base:
+            if not submitted:
+                raise RuntimeError(f"{target} moved for PR #{number}")
+            # Git can advance before the forge updates the PR's merged flag.
+            checkout.verify_merge(checkout.tip(target), head, data)
+        return False
 
+    def pause(detail: str) -> None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError(f"Timed out waiting for PR #{number}: {detail}")
+        time.sleep(min(CHECK_INTERVAL, remaining))
+
+    while not merged():
         statuses = api("GET", f"/commits/{head}/status", None)["statuses"]
         by_context = {status["context"]: status["status"] for status in reversed(statuses)}
         failed = [name for name in required if by_context.get(name) in {"error", "failure", "cancelled"}]
@@ -153,25 +222,31 @@ def wait_and_merge(
             files = api("GET", f"{pull_path}/files?limit=2", None)
             if [(file["filename"], file["status"]) for file in files] != [(DATA, "changed")]:
                 raise RuntimeError(f"PR #{number} must modify only {DATA}")
-            if target == "main" and checkout.snapshot(checkout.tip("beta")) != data:
-                raise RuntimeError("Beta activity changed while the production PR was validating")
+            if merged():
+                return
+            checkout.verify_tips(target, base, branch, head, data)
+            if timeout > 0 and time.monotonic() >= deadline:
+                raise RuntimeError(f"Timed out validating PR #{number}")
+            # The launcher serializes runs. Record intent outside the fetched tree
+            # before sending, so even a restart cannot blindly replay the merge.
+            with receipt.open("x") as stream:
+                stream.write(f"{number} {head}\n")
+                stream.flush()
+                os.fsync(stream.fileno())
             try:
-                api("POST", f"{pull_path}/merge", {
+                post_once(api, f"{pull_path}/merge", {
                     "do": "merge", "head_commit_id": head, "delete_branch_after_merge": False,
                 })
             except urllib.error.HTTPError as error:
+                receipt.unlink()  # post_once propagates only explicit rejections.
                 if error.code != 405:  # Gitea can still be refreshing check/merge state.
                     raise
                 error.close()
             else:
-                if api("GET", pull_path, None)["merged"]:
-                    return
-
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            detail = ", ".join(pending) if pending else "Gitea merge readiness"
-            raise RuntimeError(f"Timed out waiting for PR #{number}: {detail}")
-        time.sleep(min(CHECK_INTERVAL, remaining))
+                while not merged(submitted=True):
+                    pause("merge confirmation")
+                return
+        pause(", ".join(pending) or "Gitea merge readiness")
 
 
 def publish(
@@ -179,24 +254,45 @@ def publish(
     *, timeout: float = CHECK_TIMEOUT,
 ) -> None:
     checkout = Checkout(root)
-    beta = checkout.tip("beta")
-    staged = checkout.snapshot(beta)
-    if json.loads(staged)["refreshedOn"] == str(day):
-        data = staged  # Resume with the exact snapshot beta already accepted today.
-
+    if json.loads(data)["refreshedOn"] != str(day):
+        raise RuntimeError("Unexpected activity snapshot date")
     for target in ("beta", "main"):
-        base = beta if target == "beta" else checkout.tip(target)
-        if checkout.snapshot(base) == data:
+        base = checkout.tip(target)
+        staged = checkout.snapshot(base)
+        branch = f"automation/working-on/{target}/{day}"
+        if target == "beta" and json.loads(staged)["refreshedOn"] == str(day):
+            data = staged  # Always resume from the exact bytes accepted by protected beta.
+        receipt = root.parent / f"working-on-{target}-{day}.pending"
+        if receipt.exists():
+            saved = re.fullmatch(r"(\d+) ([a-f0-9]{40})\n", receipt.read_text())
+            if not saved:
+                raise RuntimeError(f"Invalid merge record for {branch}")
+            pull = read_pull(api, remote, int(saved[1]), target, branch, saved[2])
+            if pull["merged"] is not True or pull["state"] != "closed":
+                raise RuntimeError(f"Unconfirmed merge of PR #{saved[1]}. Reconcile before retrying.")
+            checkout.verify_merge(base, saved[2], data)
+            receipt.unlink()
+        if staged == data:
             print(f"working-on: {target} already has the activity snapshot", flush=True)
             continue
-        branch = f"automation/working-on/{target}/{day}"
+        if dt.date.fromisoformat(json.loads(staged)["refreshedOn"]) >= day:
+            raise RuntimeError(f"Conflicting or newer snapshot on {target}")
         title = f"chore(working-on): publish {day} to {target}"
-        head = checkout.prepare(base, branch, title, data)
-        number = open_pull(api, branch, target, title)
+        pull = find_pull(api, branch, target)
+        head = checkout.prepare(target, base, branch, title, data, pull["head"]["sha"] if pull else "")
+        if not pull:
+            checkout.verify_tips(target, base, branch, head, data)
+            body = f"Nightly update of `{DATA}`. The publisher merges this PR after required checks pass."
+            pull = post_once(api, "/pulls", {"head": branch, "base": target, "title": title, "body": body})
+            if not pull:
+                pull = find_pull(api, branch, target)
+                if not pull:
+                    raise RuntimeError(f"Cannot confirm PR creation for {branch}")
+        number = pull["number"]
         print(f"working-on: {target} PR #{number} at {head[:12]}", flush=True)
-        wait_and_merge(checkout, remote, api, number, branch, target, base, head, data, timeout)
-        if checkout.snapshot(checkout.tip(target)) != data:
-            raise RuntimeError(f"{target} does not contain the activity snapshot after PR #{number}")
+        wait_and_merge(checkout, remote, api, number, branch, target, base, head, data, timeout, receipt)
+        checkout.verify_merge(checkout.tip(target), head, data)
+        receipt.unlink(missing_ok=True)
         print(f"working-on: {target} PR #{number} merged", flush=True)
 
 
